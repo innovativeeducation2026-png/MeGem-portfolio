@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wave Packet Dispersion &amp; Group Velocity Lab</title>
+  <style>
+    :root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+    header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+    h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+    .wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+    @media(max-width:940px){.wrap{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+    .card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+    .ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+    input[type=range],textarea{width:100%;accent-color:var(--accent)}
+    textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+    button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+    button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+    canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+    .kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+    .kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+    .kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+    .mono{font-family:ui-monospace,monospace}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Wave Packet Dispersion &amp; Group Velocity Lab</h1>
+      <div class="sub">Dispersive wave packets · Group vs. phase velocity · Packet spreading · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="jsonBtn" type="button">Export JSON</button>
+      <button id="csvBtn" type="button">Export CSV</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <aside>
+      <div class="card">
+        <h2>Regime Presets</h2>
+        <div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="card">
+        <h2>Wave Packet Parameters</h2>
+        <div class="ctrl"><div class="row"><span>Carrier Wavenumber k_0</span><span class="mono" id="k0Out">6.0 rad/m</span></div><input id="k0In" type="range" min="2.0" max="14.0" step="0.5" value="6.0" /></div>
+        <div class="ctrl"><div class="row"><span>Initial Width σ_0</span><span class="mono" id="s0Out">1.60 m</span></div><input id="s0In" type="range" min="0.6" max="3.5" step="0.1" value="1.6" /></div>
+        <div class="ctrl"><div class="row"><span>Linear Speed c_0</span><span class="mono" id="c0Out">2.0 m/s</span></div><input id="c0In" type="range" min="0.5" max="6.0" step="0.25" value="2.0" /></div>
+        <div class="ctrl"><div class="row"><span>Dispersion β</span><span class="mono" id="bOut">0.35 m²/s</span></div><input id="bIn" type="range" min="-1.0" max="1.0" step="0.05" value="0.35" /></div>
+        <div class="ctrl"><div class="row"><span>Elapsed Time t</span><span class="mono" id="tOut">2.40 s</span></div><input id="tIn" type="range" min="0.0" max="8.0" step="0.1" value="2.4" /></div>
+        <div id="statusMsg" class="sub mono">Ready · Cyan = Re(ψ) carrier, Amber = ±|ψ| envelope</div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <canvas id="pktCanvas"></canvas>
+        <div class="kpis">
+          <div class="kpi"><small>Group Velocity v_g</small><strong id="kpiVg">0.00 m/s</strong></div>
+          <div class="kpi"><small>Phase Velocity v_p</small><strong id="kpiVp">0.00 m/s</strong></div>
+          <div class="kpi"><small>Packet Width σ(t)</small><strong id="kpiSigma">0.00 m</strong></div>
+          <div class="kpi"><small>Peak Position x_c(t)</small><strong id="kpiXc">0.00 m</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+        <div class="ctrl">
+          <div class="row"><span>Worksheet Observations (v_g vs v_p slip, β sign &amp; width spreading σ(t))</span></div>
+          <textarea id="wsNotes" placeholder="Note how carrier ripples move relative to the envelope when v_p != v_g, and how σ(t) grows with |β|·t..."></textarea>
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Dispersion Relation &amp; Velocity Analysis (/10)</span><span class="mono" id="r1Out">9</span></div>
+          <input id="r1In" type="range" min="0" max="10" step="1" value="9" />
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Spreading &amp; Telemetry Verification (/10)</span><span class="mono" id="r2Out">8</span></div>
+          <input id="r2In" type="range" min="0" max="10" step="1" value="8" />
+        </div>
+        <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const PRESETS = {
+      normalDisp: { name: "Normal Disp.", k0: 6.0, s0: 1.6, c0: 2.0, b: 0.35, t: 2.4 },
+      zeroDisp: { name: "Non-Dispersive", k0: 6.0, s0: 1.6, c0: 2.5, b: 0.0, t: 3.0 },
+      strongSpread: { name: "Strong Broaden", k0: 7.0, s0: 1.1, c0: 1.5, b: 0.85, t: 3.2 },
+      negBeta: { name: "Negative β", k0: 8.0, s0: 1.5, c0: 3.0, b: -0.45, t: 2.2 }
+    };
+    const st = { preset: "normalDisp", k0: 6.0, s0: 1.6, c0: 2.0, b: 0.35, t: 2.4 };
+    const cv = document.getElementById("pktCanvas"), ctx = cv.getContext("2d");
+
+    function evalPacket() {
+      const vg = st.c0 + 2 * st.b * st.k0;
+      const w0 = st.c0 * st.k0 + st.b * st.k0 * st.k0;
+      const vp = w0 / Math.max(0.01, st.k0);
+      const xc = -12 + vg * st.t;
+      const sigmaT = Math.sqrt(st.s0 * st.s0 + Math.pow((2 * st.b * st.t) / (2 * st.s0), 2));
+      const samples = [];
+      const xMin = -15, xMax = 25, n = 320;
+      for (let i = 0; i <= n; i++) {
+        const x = xMin + (i / n) * (xMax - xMin);
+        const dx = x - xc;
+        const env = Math.exp(-0.5 * Math.pow(dx / Math.max(0.05, sigmaT), 2));
+        const phase = st.k0 * (x + 12) - w0 * st.t;
+        const psiRe = env * Math.cos(phase);
+        samples.push({ x, env, psiRe });
+      }
+      return { vg, vp, sigmaT, xc, samples, xMin, xMax };
+    }
+
+    function syncAndDraw() {
+      k0In.value = st.k0; s0In.value = st.s0; c0In.value = st.c0; bIn.value = st.b; tIn.value = st.t;
+      k0Out.textContent = `${st.k0.toFixed(1)} rad/m`; s0Out.textContent = `${st.s0.toFixed(2)} m`;
+      c0Out.textContent = `${st.c0.toFixed(2)} m/s`; bOut.textContent = `${st.b.toFixed(2)} m²/s`;
+      tOut.textContent = `${st.t.toFixed(2)} s`;
+
+      const m = evalPacket();
+      kpiVg.textContent = `${m.vg.toFixed(2)} m/s`;
+      kpiVp.textContent = `${m.vp.toFixed(2)} m/s`;
+      kpiSigma.textContent = `${m.sigmaT.toFixed(2)} m`;
+      kpiXc.textContent = `${m.xc.toFixed(2)} m`;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+      cv.width = Math.max(240, Math.floor(r.width * dpr));
+      cv.height = Math.max(200, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = r.width, h = r.height;
+      ctx.clearRect(0, 0, w, h);
+      const pad = { l: 42, r: 16, t: 18, b: 28 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      const midY = pad.t + ph * 0.5, ampPx = ph * 0.42;
+      const xToPx = (x) => pad.l + ((x - m.xMin) / (m.xMax - m.xMin)) * pw;
+
+      ctx.strokeStyle = "#263349"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad.l, midY); ctx.lineTo(pad.l + pw, midY); ctx.stroke();
+
+      // Upper and lower envelope curves
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.6;
+      [1, -1].forEach((sgn) => {
+        ctx.beginPath();
+        m.samples.forEach((s, idx) => {
+          const px = xToPx(s.x), py = midY - sgn * s.env * ampPx;
+          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      });
+
+      // Carrier real part
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.0; ctx.beginPath();
+      m.samples.forEach((s, idx) => {
+        const px = xToPx(s.x), py = midY - s.psiRe * ampPx;
+        if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#93a4bc"; ctx.font = "11px monospace";
+      ctx.fillText(`${m.xMin} m`, pad.l, h - 8);
+      ctx.fillText(`${m.xMax} m`, pad.l + pw - 34, h - 8);
+    }
+
+    function initPresets() {
+      presetBar.innerHTML = "";
+      Object.entries(PRESETS).forEach(([k, p]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = p.name;
+        if (st.preset === k) b.classList.add("active");
+        b.addEventListener("click", () => { st.preset = k; Object.assign(st, p); initPresets(); syncAndDraw(); });
+        presetBar.appendChild(b);
+      });
+    }
+
+    ["k0", "s0", "c0", "b", "t"].forEach((k) => {
+      document.getElementById(k + "In").addEventListener("input", (e) => { st[k] = Number(e.target.value); syncAndDraw(); });
+    });
+
+    function updRubric() {
+      const a = Number(r1In.value), b = Number(r2In.value);
+      r1Out.textContent = a; r2Out.textContent = b;
+      rTot.textContent = `Rubric Score: ${a + b} / 20`;
+    }
+    r1In.addEventListener("input", updRubric); r2In.addEventListener("input", updRubric);
+
+    async function clip(txt, lbl) {
+      try { await navigator.clipboard.writeText(txt); statusMsg.textContent = `Copied ${lbl}.`; }
+      catch { statusMsg.textContent = `${lbl} ready (${txt.length} chars).`; }
+    }
+    jsonBtn.addEventListener("click", () => clip(JSON.stringify({ state: st, metrics: evalPacket(), notes: wsNotes.value }, null, 2), "JSON"));
+    csvBtn.addEventListener("click", () => {
+      const m = evalPacket();
+      clip("x_m,env,psi_re
+" + m.samples.filter((_, i) => i % 4 === 0).map((s) => `${s.x.toFixed(3)},${s.env.toFixed(4)},${s.psiRe.toFixed(4)}`).join("
+"), "CSV");
+    });
+    resetBtn.addEventListener("click", () => { Object.assign(st, PRESETS[st.preset] || PRESETS.normalDisp); syncAndDraw(); });
+    window.addEventListener("resize", syncAndDraw);
+
+    initPresets(); syncAndDraw(); updRubric();
+  </script>
+</body>
+</html>
