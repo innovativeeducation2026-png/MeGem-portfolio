@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MeGem Apex - DHR Dynamic Handling & Ride Control Simulator</title>
+    <style>
+        body { background: #0b0f19; color: #00ffcc; font-family: monospace; margin: 0; padding: 20px; overflow-x: hidden; }
+        h1 { font-size: 1.4rem; text-transform: uppercase; letter-spacing: 2px; border-bottom: 2px solid #00ffcc; padding-bottom: 8px; }
+        .container { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 20px; }
+        canvas { background: #111827; border: 2px solid #1f293d; box-shadow: 0 0 20px rgba(0, 255, 204, 0.1); }
+        .panel { background: #111827; border: 1px solid #1f293d; padding: 20px; border-radius: 8px; flex: 1; min-width: 300px; }
+        .control-group { margin-bottom: 15px; }
+        label { display: block; font-size: 0.9rem; margin-bottom: 5px; color: #94a3b8; }
+        input[type=range] { width: 100%; accent-color: #00ffcc; }
+        .telemetry-readout { background: #07090e; padding: 12px; border-left: 4px solid #00ffcc; font-size: 0.85rem; line-height: 1.5; }
+        button { background: #00ffcc; color: #0b0f19; border: none; padding: 10px 20px; font-weight: bold; cursor: pointer; border-radius: 4px; text-transform: uppercase; width: 100%; margin-top: 10px; }
+        button:hover { background: #00cca3; }
+    </style>
+</head>
+<body>
+
+    <h1>MeGem Apex DHR Chassis & Ride Control Workbench</h1>
+    <p>Dynamic Handling & Ride Control (DHR) Real-time Suspension Telemetry & G-Force Simulation</p>
+
+    <div class="container">
+        <canvas id="chassisCanvas" width="600" height="400"></canvas>
+        
+        <div class="panel">
+            <h3>Chassis Parameters</h3>
+            <div class="control-group">
+                <label>Spring Stiffness (k): <span id="val_k">45000</span> N/m</label>
+                <input type="range" id="slider_k" min="10000" max="90000" step="1000" value="45000">
+            </div>
+            <div class="control-group">
+                <label>Damper Coefficient (c): <span id="val_c">3500</span> Ns/m</label>
+                <input type="range" id="slider_c" min="500" max="10000" step="100" value="3500">
+            </div>
+            <div class="control-group">
+                <label>Unsprung/Sprung Mass (m): <span id="val_m">320</span> kg</label>
+                <input type="range" id="slider_m" min="150" max="600" step="10" value="320">
+            </div>
+            <div class="control-group">
+                <label>Road Bump Severity: <span id="val_bump">1.2</span> G</label>
+                <input type="range" id="slider_bump" min="0.0" max="3.0" step="0.1" value="1.2">
+            </div>
+
+            <button id="btn_hit_bump">Trigger Road Perturbation</button>
+
+            <h3>Live DHR Telemetry</h3>
+            <div class="telemetry-readout" id="telemetryBox">
+                STATUS: ACTIVE<br>
+                RIDE HEIGHT: 0.00 mm<br>
+                VERT ACCEL: 0.00 m/s²<br>
+                DHR INDEX: NOMINAL
+            </div>
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById('chassisCanvas');
+const ctx = canvas.getContext('2d');
+
+let k = 45000;
+let c = 3500;
+let m = 320;
+let bumpForce = 1.2;
+
+let y = 0;
+let v = 0;
+let dt = 0.016;
+
+document.getElementById('slider_k').oninput = (e) => { k = parseFloat(e.target.value); document.getElementById('val_k').innerText = k; };
+document.getElementById('slider_c').oninput = (e) => { c = parseFloat(e.target.value); document.getElementById('val_c').innerText = c; };
+document.getElementById('slider_m').oninput = (e) => { m = parseFloat(e.target.value); document.getElementById('val_m').innerText = m; };
+document.getElementById('slider_bump').oninput = (e) => { bumpForce = parseFloat(e.target.value); document.getElementById('val_bump').innerText = bumpForce; };
+
+document.getElementById('btn_hit_bump').onclick = () => {
+    v += bumpForce * 8.0;
+};
+
+function updatePhysics() {
+    let F_spring = -k * y;
+    let F_damper = -c * v;
+    let a = (F_spring + F_damper) / m;
+    
+    v += a * dt;
+    y += v * dt;
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    ctx.strokeStyle = '#1f293d';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(50, 320);
+    ctx.lineTo(550, 320);
+    ctx.stroke();
+
+    let chassisY = 200 - (y * 100);
+    
+    ctx.fillStyle = '#00ffcc';
+    ctx.beginPath();
+    ctx.arc(180, 320, 24, 0, Math.PI * 2);
+    ctx.arc(420, 320, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(180, 320);
+    let springTopY = chassisY + 20;
+    let segs = 8;
+    let segH = (320 - springTopY) / segs;
+    for(let i=1; i<segs; i++) {
+        let sx = 180 + ((i % 2 === 0) ? 12 : -12);
+        let sy = 320 - (i * segH);
+        ctx.lineTo(sx, sy);
+    }
+    ctx.lineTo(180, springTopY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1f293d';
+    ctx.fillRect(120, chassisY, 360, 40);
+    ctx.fillStyle = '#00ffcc';
+    ctx.font = '12px monospace';
+    ctx.fillText("MEGEM DHR FLATBED CHASSIS", 150, chassisY + 25);
+
+    let vertAccel = (-k * y - c * v) / m;
+    let dhrIndex = Math.abs(vertAccel) > 15.0 ? "WARNING: HIGH LOAD" : "OPTIMAL DAMPING";
+    document.getElementById('telemetryBox').innerHTML = `
+        STATUS: RUNNING (60 FPS)<br>
+        RIDE HEIGHT: ${(y * 1000).toFixed(2)} mm<br>
+        VERT ACCEL: ${vertAccel.toFixed(2)} m/s²<br>
+        DHR INDEX: ${dhrIndex}
+    `;
+}
+
+function loop() {
+    updatePhysics();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
