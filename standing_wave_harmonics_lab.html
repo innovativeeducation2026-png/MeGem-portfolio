@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Standing Wave Harmonics &amp; Resonance Lab</title>
+<style>:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}@media(max-width:940px){.wrap{grid-template-columns:1fr}}.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}input[type=range],textarea{width:100%;accent-color:var(--accent)}textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}.mono{font-family:ui-monospace,monospace}</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Standing Wave Harmonics &amp; Resonance Lab</h1>
+    <div class="sub">Normal modes, wavelength &amp; node spacing · String vs. pipe boundary modes · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button id="jsonBtn" type="button">Export JSON</button>
+    <button id="csvBtn" type="button">Export CSV</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="card"><h2>Harmonic Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+    <div class="card">
+      <h2>Boundary &amp; Mode Controls</h2>
+      <div class="ctrl"><div class="row"><span>Boundary Condition</span><span class="mono" id="bndOut">Fixed-Fixed String</span></div>
+        <select id="bndIn" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:0.82rem">
+          <option value="fixed">Fixed-Fixed String (n = 1,2,3...)</option>
+          <option value="closedPipe">Stopped Pipe (n = 1,3,5...)</option>
+        </select>
+      </div>
+      <div class="ctrl"><div class="row"><span>Harmonic Index n</span><span class="mono" id="nOut">3</span></div><input id="nIn" type="range" min="1" max="8" step="1" value="3" /></div>
+      <div class="ctrl"><div class="row"><span>Length L</span><span class="mono" id="lOut">1.20 m</span></div><input id="lIn" type="range" min="0.4" max="3.0" step="0.1" value="1.2" /></div>
+      <div class="ctrl"><div class="row"><span>Wave Speed v</span><span class="mono" id="vOut">240 m/s</span></div><input id="vIn" type="range" min="60" max="600" step="10" value="240" /></div>
+      <div class="ctrl"><div class="row"><span>Phase Snapshot ωt</span><span class="mono" id="phOut">0.00 rad</span></div><input id="phIn" type="range" min="0" max="6.28" step="0.04" value="0" /></div>
+      <div id="statusMsg" class="sub mono">Ready · Cyan = standing wave y(x,t), Amber = envelope ±A·sin(kx)</div>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <canvas id="waveCanvas"></canvas>
+      <div class="kpis">
+        <div class="kpi"><small>Harmonic Freq f_n</small><strong id="kpiFn">300.0 Hz</strong></div>
+        <div class="kpi"><small>Wavelength λ_n</small><strong id="kpiLam">0.800 m</strong></div>
+        <div class="kpi"><small>Node Count (Interior)</small><strong id="kpiNodes">2</strong></div>
+        <div class="kpi"><small>Antinode Spacing</small><strong id="kpiAnt">0.400 m</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+      <div class="ctrl"><div class="row"><span>Worksheet Observations (f_n scaling with n, λ_n vs L, node/antinode positions)</span></div><textarea id="wsNotes" placeholder="Verify f_n = n*v/(2L) and record how changing boundary conditions alters allowed harmonics..."></textarea></div>
+      <div class="ctrl"><div class="row"><span>Modal Geometry &amp; Boundary Physics (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>Frequency Calculations &amp; Telemetry Check (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
+      <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+    </div>
+  </main>
+</div>
+<script>
+const PRESETS={h1:{name:"Mode n=1",bnd:"fixed",n:1,l:1.2,v:240,ph:0},h3:{name:"Mode n=3",bnd:"fixed",n:3,l:1.2,v:240,ph:0},h5:{name:"Mode n=5",bnd:"fixed",n:5,l:1.2,v:240,ph:0},pipe3:{name:"Pipe 3rd",bnd:"closedPipe",n:3,l:1.0,v:343,ph:0.4}};
+const st={preset:"h3",bnd:"fixed",n:3,l:1.2,v:240,ph:0};
+const cv=document.getElementById("waveCanvas"),ctx=cv.getContext("2d");
+function effN(){return st.bnd==="closedPipe"?(2*st.n-1):st.n;}
+function calcMode(){const mIdx=effN(),lam=st.bnd==="closedPipe"?(4*st.l)/mIdx:(2*st.l)/mIdx,fn=st.v/lam,nodes=st.bnd==="closedPipe"?Math.max(0,mIdx-1):Math.max(0,mIdx-1),antSpacing=lam/2;const pts=[];for(let i=0;i<=120;i++){const x=(i/120)*st.l,arg=(st.bnd==="closedPipe"?(mIdx*Math.PI)/(2*st.l):(mIdx*Math.PI)/st.l)*x,env=Math.sin(arg),y=env*Math.cos(st.ph);pts.push({x,y,env});}return{mIdx,lam,fn,nodes,antSpacing,pts};}
+function syncAndDraw(){bndIn.value=st.bnd;nIn.value=st.n;lIn.value=st.l;vIn.value=st.v;phIn.value=st.ph;const m=calcMode();bndOut.textContent=bndIn.options[bndIn.selectedIndex].text.split(" (")[0];nOut.textContent=`${m.mIdx} (n=${st.n})`;lOut.textContent=`${st.l.toFixed(2)} m`;vOut.textContent=`${st.v} m/s`;phOut.textContent=`${st.ph.toFixed(2)} rad`;kpiFn.textContent=`${m.fn.toFixed(1)} Hz`;kpiLam.textContent=`${m.lam.toFixed(3)} m`;kpiNodes.textContent=`${m.nodes}`;kpiAnt.textContent=`${m.antSpacing.toFixed(3)} m`;const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:42,r:18,t:18,b:28},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,midY=pad.t+ph/2,ampPx=ph*0.42;const xPx=x=>pad.l+(x/st.l)*pw,yPx=v=>midY-v*ampPx;ctx.strokeStyle="#263349";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,midY);ctx.lineTo(pad.l+pw,midY);ctx.stroke();const drawCurve=(fnV,col,lw,dash)=>{ctx.save();if(dash)ctx.setLineDash(dash);ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();m.pts.forEach((pt,i)=>{const px=xPx(pt.x),py=yPx(fnV(pt));if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});ctx.stroke();ctx.restore();};drawCurve(pt=>pt.env,"#f59e0b",1.2,[5,4]);drawCurve(pt=>-pt.env,"#f59e0b",1.2,[5,4]);drawCurve(pt=>pt.y,"#38bdf8",2.4,null);ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText("x = 0",pad.l,h-8);ctx.fillText(`x = ${st.l.toFixed(2)} m`,pad.l+pw-64,h-8);}
+function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
+bndIn.addEventListener("change",e=>{st.bnd=e.target.value;syncAndDraw();});
+["n","l","v","ph"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent=`Rubric Score: ${a+b} / 20`;}
+r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
+async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent=`Copied ${l}.`;}catch{statusMsg.textContent=`${l} ready (${t.length} chars).`;}}
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:calcMode(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const m=calcMode();clip("x_m,y_disp,env_amp\n"+m.pts.filter((_,i)=>i%3===0).map(d=>`${d.x.toFixed(4)},${d.y.toFixed(4)},${d.env.toFixed(4)}`).join("\n"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.h3);syncAndDraw();});
+window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
+</script>
+</body>
+</html>
