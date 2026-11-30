@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acoustic Doppler &amp; Mach Cone Lab</title>
+  <style>
+    :root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+    header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+    h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+    .wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+    @media(max-width:940px){.wrap{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+    .card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+    .ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+    input[type=range],textarea{width:100%;accent-color:var(--accent)}
+    textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+    button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+    button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+    canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+    .kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+    .kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+    .kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+    .mono{font-family:ui-monospace,monospace}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Acoustic Doppler &amp; Mach Cone Lab</h1>
+      <div class="sub">Moving acoustic source · Approaching &amp; receding frequency shift · Mach cone angle · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="jsonBtn" type="button">Export JSON</button>
+      <button id="csvBtn" type="button">Export CSV</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <aside>
+      <div class="card">
+        <h2>Regime Presets</h2>
+        <div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="card">
+        <h2>Source &amp; Medium Parameters</h2>
+        <div class="ctrl"><div class="row"><span>Source Frequency f_0</span><span class="mono" id="f0Out">440 Hz</span></div><input id="f0In" type="range" min="100" max="1200" step="10" value="440" /></div>
+        <div class="ctrl"><div class="row"><span>Source Speed v_s</span><span class="mono" id="vsOut">170 m/s</span></div><input id="vsIn" type="range" min="0" max="680" step="5" value="170" /></div>
+        <div class="ctrl"><div class="row"><span>Sound Speed c</span><span class="mono" id="cOut">343 m/s</span></div><input id="cIn" type="range" min="300" max="380" step="1" value="343" /></div>
+        <div class="ctrl"><div class="row"><span>Emission Window t_w</span><span class="mono" id="twOut">0.60 s</span></div><input id="twIn" type="range" min="0.2" max="1.2" step="0.05" value="0.6" /></div>
+        <div id="statusMsg" class="sub mono">Ready · Cyan = wavefronts, Amber = Mach cone (M &gt;= 1)</div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <canvas id="dopCanvas"></canvas>
+        <div class="kpis">
+          <div class="kpi"><small>Mach Number M</small><strong id="kpiMach">0.00</strong></div>
+          <div class="kpi"><small>Approaching f_app</small><strong id="kpiApp">0.0 Hz</strong></div>
+          <div class="kpi"><small>Receding f_rec</small><strong id="kpiRec">0.0 Hz</strong></div>
+          <div class="kpi"><small>Mach Angle μ</small><strong id="kpiMu">N/A (M&lt;1)</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+        <div class="ctrl">
+          <div class="row"><span>Worksheet Observations (bunching ahead, M -&gt; 1 singularity, Mach cone sin(mu)=1/M)</span></div>
+          <textarea id="wsNotes" placeholder="Contrast wavefront spacing ahead vs behind the source and note when a Mach cone forms..."></textarea>
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Doppler Shift &amp; Mach Derivation (/10)</span><span class="mono" id="r1Out">9</span></div>
+          <input id="r1In" type="range" min="0" max="10" step="1" value="9" />
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Wavefront &amp; Shock Regime Analysis (/10)</span><span class="mono" id="r2Out">8</span></div>
+          <input id="r2In" type="range" min="0" max="10" step="1" value="8" />
+        </div>
+        <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const PRESETS = {
+      subsonic: { name: "Subsonic M=0.5", f0: 440, vs: 170, c: 343, tw: 0.6 },
+      sonic: { name: "Sonic M=1.0", f0: 440, vs: 343, c: 343, tw: 0.6 },
+      supersonic: { name: "Supersonic M=1.6", f0: 500, vs: 549, c: 343, tw: 0.6 },
+      highFreq: { name: "High-Freq Tone", f0: 960, vs: 120, c: 343, tw: 0.5 }
+    };
+    const st = { preset: "subsonic", f0: 440, vs: 170, c: 343, tw: 0.6 };
+    const cv = document.getElementById("dopCanvas"), ctx = cv.getContext("2d");
+
+    function evalDoppler() {
+      const mach = st.vs / Math.max(1, st.c);
+      const denomApp = st.c - st.vs;
+      const fApp = Math.abs(denomApp) < 1e-3 ? Infinity : (st.vs < st.c ? st.f0 * (st.c / denomApp) : NaN);
+      const fRec = st.f0 * (st.c / (st.c + st.vs));
+      const muDeg = mach >= 1 ? (Math.asin(Math.min(1, 1 / mach)) * 180) / Math.PI : null;
+      return { mach, fApp, fRec, muDeg };
+    }
+
+    function syncAndDraw() {
+      f0In.value = st.f0; vsIn.value = st.vs; cIn.value = st.c; twIn.value = st.tw;
+      f0Out.textContent = `${st.f0} Hz`; vsOut.textContent = `${st.vs} m/s`;
+      cOut.textContent = `${st.c} m/s`; twOut.textContent = `${st.tw.toFixed(2)} s`;
+
+      const m = evalDoppler();
+      kpiMach.textContent = `${m.mach.toFixed(2)} M`;
+      kpiApp.textContent = Number.isFinite(m.fApp) && !Number.isNaN(m.fApp) ? `${m.fApp.toFixed(1)} Hz` : "Shock / Pileup";
+      kpiRec.textContent = `${m.fRec.toFixed(1)} Hz`;
+      kpiMu.textContent = m.muDeg !== null ? `${m.muDeg.toFixed(1)}°` : "N/A (M < 1)";
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+      cv.width = Math.max(240, Math.floor(r.width * dpr));
+      cv.height = Math.max(200, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = r.width, h = r.height;
+      ctx.clearRect(0, 0, w, h);
+      const cy = h * 0.52, scale = Math.min(w, h) * 0.42 / Math.max(1, st.c * st.tw);
+      const srcX = w * (m.mach >= 1 ? 0.68 : 0.56);
+
+      // Source path line
+      ctx.strokeStyle = "#263349"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(16, cy); ctx.lineTo(w - 16, cy); ctx.stroke();
+
+      // Emit N discrete wavefront circles over window tw
+      const rings = 14;
+      for (let i = 1; i <= rings; i++) {
+        const age = (i / rings) * st.tw;
+        const emitX = srcX - st.vs * age * scale;
+        const rad = st.c * age * scale;
+        ctx.strokeStyle = i % 2 === 0 ? "#38bdf8" : "#0284c7";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.arc(emitX, cy, Math.max(1, rad), 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Mach cone lines if supersonic
+      if (m.mach >= 1) {
+        const muRad = Math.asin(Math.min(1, 1 / m.mach));
+        const len = Math.max(w, h) * 0.85;
+        ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2;
+        [-1, 1].forEach((sgn) => {
+          ctx.beginPath();
+          ctx.moveTo(srcX, cy);
+          ctx.lineTo(srcX - Math.cos(muRad) * len, cy + sgn * Math.sin(muRad) * len);
+          ctx.stroke();
+        });
+      }
+
+      // Source marker
+      ctx.fillStyle = "#34d399";
+      ctx.beginPath(); ctx.arc(srcX, cy, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e6edf7"; ctx.font = "11px monospace";
+      ctx.fillText(`Source -> (${st.vs} m/s)`, Math.min(w - 135, srcX + 10), cy - 10);
+    }
+
+    function initPresets() {
+      presetBar.innerHTML = "";
+      Object.entries(PRESETS).forEach(([k, p]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = p.name;
+        if (st.preset === k) b.classList.add("active");
+        b.addEventListener("click", () => { st.preset = k; Object.assign(st, p); initPresets(); syncAndDraw(); });
+        presetBar.appendChild(b);
+      });
+    }
+
+    ["f0", "vs", "c", "tw"].forEach((k) => {
+      document.getElementById(k + "In").addEventListener("input", (e) => { st[k] = Number(e.target.value); syncAndDraw(); });
+    });
+
+    function updRubric() {
+      const a = Number(r1In.value), b = Number(r2In.value);
+      r1Out.textContent = a; r2Out.textContent = b;
+      rTot.textContent = `Rubric Score: ${a + b} / 20`;
+    }
+    r1In.addEventListener("input", updRubric); r2In.addEventListener("input", updRubric);
+
+    async function clip(txt, lbl) {
+      try { await navigator.clipboard.writeText(txt); statusMsg.textContent = `Copied ${lbl}.`; }
+      catch { statusMsg.textContent = `${lbl} ready (${txt.length} chars).`; }
+    }
+    jsonBtn.addEventListener("click", () => clip(JSON.stringify({ state: st, metrics: evalDoppler(), notes: wsNotes.value }, null, 2), "JSON"));
+    csvBtn.addEventListener("click", () => {
+      const m = evalDoppler();
+      clip(`f0_hz,vs_mps,c_mps,mach,f_app_hz,f_rec_hz,mach_angle_deg
+${st.f0},${st.vs},${st.c},${m.mach.toFixed(4)},${Number.isFinite(m.fApp) ? m.fApp.toFixed(2) : "NaN"},${m.fRec.toFixed(2)},${m.muDeg !== null ? m.muDeg.toFixed(2) : ""}`, "CSV");
+    });
+    resetBtn.addEventListener("click", () => { Object.assign(st, PRESETS[st.preset] || PRESETS.subsonic); syncAndDraw(); });
+    window.addEventListener("resize", syncAndDraw);
+
+    initPresets(); syncAndDraw(); updRubric();
+  </script>
+</body>
+</html>
