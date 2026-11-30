@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Scope &amp; Simplifications Telemetry Lab</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192232;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --border: #263349;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .container { max-width: 1380px; margin: 0 auto; padding: 16px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(290px, 370px) 1fr; gap: 16px; }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card h2 { font-size: 0.96rem; margin: 0 0 10px 0; color: var(--accent); }
+    button, select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    button.active { background: #0c4a6e; border-color: var(--accent); color: #fff; }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; font-size: 0.85rem; }
+    canvas {
+      width: 100%;
+      height: 360px;
+      display: block;
+      background: #070b11;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+    .box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .box small { display: block; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+    .box strong { font-size: 0.98rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: left; }
+    th { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Model Scope &amp; Simplifications Telemetry Lab</h1>
+      <div class="sub">Uniform-Δt buffer specification · Ideal vs. impaired signal · ADC/jitter, burst loss modes &amp; thermal drift</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button id="exportJsonBtn" type="button">Export JSON Snapshot</button>
+      <button id="resetBtn" type="button">Reset Ideal</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>One-Click Scenario Presets</h2>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;" id="presetBar"></div>
+    </div>
+
+    <div class="grid-2">
+      <aside>
+        <div class="card">
+          <h2>Impairment Toggles &amp; Recovery</h2>
+          <div class="toggle-row">
+            <label><input type="checkbox" id="adcToggle" /> ADC Quantization &amp; Sample Jitter</label>
+            <span class="mono sub">8-bit / ±6% Δt</span>
+          </div>
+          <div class="toggle-row">
+            <label><input type="checkbox" id="lossToggle" /> Burst Packet Loss</label>
+            <select id="lossMode">
+              <option value="zoh">ZOH (Hold Last)</option>
+              <option value="interp">Linear Interp</option>
+              <option value="gap">NaN / Gap Mask</option>
+            </select>
+          </div>
+          <div class="toggle-row">
+            <label><input type="checkbox" id="driftToggle" /> Thermal Offset &amp; Gain Drift</label>
+            <span class="mono sub">+0.18 V / -4%</span>
+          </div>
+          <div style="margin-top:10px;">
+            <label class="sub" for="lossBurstWidth">Burst Loss Length (samples): <span class="mono" id="burstVal">12</span></label>
+            <input id="lossBurstWidth" type="range" min="2" max="32" step="2" value="12" style="width:100%;" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Uniform-Δt Buffer Specification</h2>
+          <div class="mono" style="font-size:0.82rem; line-height:1.6;">
+            <div>Buffer length M = 256 samples</div>
+            <div>Nominal f_s = 250.0 Hz (Δt = 4.000 ms)</div>
+            <div>Crosshair cursor: <span id="cursorReadout">hover/tap scope</span></div>
+            <div id="exportStatus" class="sub" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </aside>
+
+      <main>
+        <div class="card">
+          <h2>Ideal vs. Impaired Scope View</h2>
+          <canvas id="scopeCanvas"></canvas>
+          <div class="readouts">
+            <div class="box"><small>Ideal RMS</small><strong id="idealRms">0.000 V</strong></div>
+            <div class="box"><small>Impaired RMS</small><strong id="impRms">0.000 V</strong></div>
+            <div class="box"><small>Deviation RMSE</small><strong id="devRmse">0.000 V</strong></div>
+            <div class="box"><small>Dropped / Masked</small><strong id="gapCount">0 / 256</strong></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Model Scope &amp; Simplifications Matrix</h2>
+          <table>
+            <thead>
+              <tr><th>Aspect</th><th>Included in Scope</th><th>Simplification / Excluded</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Timing Grid</td><td>Uniform nominal Δt = 1/f_s buffer</td><td>Non-uniform clock skew beyond modeled jitter</td></tr>
+              <tr><td>Quantization</td><td>Discrete step levels when ADC toggle active</td><td>Analog front-end anti-alias filter roll-off</td></tr>
+              <tr><td>Packet Loss</td><td>Contiguous burst drop with ZOH, Linear Interp, or Gap</td><td>Multi-hop network retransmission queueing</td></tr>
+              <tr><td>Thermal Drift</td><td>Slow linear baseline offset &amp; scale drift</td><td>Spatially distributed multi-sensor gradients</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const M = 256;
+    const FS = 250;
+    const PRESETS = {
+      ideal: { name: "Ideal Baseline", adc: false, loss: false, drift: false, mode: "zoh", burst: 12 },
+      quant: { name: "ADC + Jitter", adc: true, loss: false, drift: false, mode: "zoh", burst: 12 },
+      burst_zoh: { name: "Burst Loss (ZOH)", adc: false, loss: true, drift: false, mode: "zoh", burst: 14 },
+      burst_interp: { name: "Burst Loss (Linear)", adc: false, loss: true, drift: false, mode: "interp", burst: 14 },
+      burst_gap: { name: "Burst Loss (Gap)", adc: false, loss: true, drift: false, mode: "gap", burst: 14 },
+      thermal: { name: "Thermal Drift", adc: false, loss: false, drift: true, mode: "zoh", burst: 12 },
+      full_stress: { name: "Combined Stress", adc: true, loss: true, drift: true, mode: "interp", burst: 12 }
+    };
+
+    const state = {
+      preset: "full_stress",
+      adc: true,
+      loss: true,
+      drift: true,
+      mode: "interp",
+      burst: 12,
+      cursorIdx: 95
+    };
+
+    const canvas = document.getElementById("scopeCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function buildSeries() {
+      const ideal = [];
+      const impaired = [];
+      const droppedMask = new Array(M).fill(false);
+
+      for (let i = 0; i < M; i++) {
+        const t = i / FS;
+        const env = (t >= 0.16 && t <= 0.68) ? 1.0 : 0.0;
+        const val = 0.5 + 1.8 * env * Math.sin(2 * Math.PI * 5 * t) + 0.25 * Math.cos(2 * Math.PI * 15 * t);
+        ideal.push(val);
+      }
+
+      if (state.loss) {
+        const start = 110;
+        const end = Math.min(M - 1, start + state.burst - 1);
+        for (let i = start; i <= end; i++) droppedMask[i] = true;
+      }
+
+      for (let i = 0; i < M; i++) {
+        let v = ideal[i];
+        const frac = i / (M - 1);
+        if (state.drift) {
+          v = v * (1 - 0.04 * frac) + 0.18 * frac;
+        }
+        if (state.adc) {
+          const jitter = 0.04 * Math.sin(i * 1.7);
+          v += jitter;
+          const step = 0.14;
+          v = Math.round(v / step) * step;
+        }
+        if (droppedMask[i]) {
+          if (state.mode === "gap") {
+            v = NaN;
+          } else if (state.mode === "zoh") {
+            let prevIdx = i - 1;
+            while (prevIdx >= 0 && droppedMask[prevIdx]) prevIdx--;
+            v = prevIdx >= 0 ? impaired[prevIdx] : 0;
+          } else if (state.mode === "interp") {
+            let prevIdx = i - 1;
+            while (prevIdx >= 0 && droppedMask[prevIdx]) prevIdx--;
+            let nextIdx = i + 1;
+            while (nextIdx < M && droppedMask[nextIdx]) nextIdx++;
+            const y0 = prevIdx >= 0 ? ideal[prevIdx] : ideal[i];
+            const y1 = nextIdx < M ? ideal[nextIdx] : ideal[i];
+            const alpha = (nextIdx > prevIdx) ? (i - prevIdx) / (nextIdx - prevIdx) : 0;
+            v = y0 + alpha * (y1 - y0);
+          }
+        }
+        impaired.push(v);
+      }
+
+      return { ideal, impaired, droppedMask };
+    }
+
+    function syncControls() {
+      document.getElementById("adcToggle").checked = state.adc;
+      document.getElementById("lossToggle").checked = state.loss;
+      document.getElementById("driftToggle").checked = state.drift;
+      document.getElementById("lossMode").value = state.mode;
+      document.getElementById("lossBurstWidth").value = state.burst;
+      document.getElementById("burstVal").textContent = `${state.burst}`;
+    }
+
+    function initPresets() {
+      const bar = document.getElementById("presetBar");
+      bar.innerHTML = "";
+      Object.entries(PRESETS).forEach(([key, p]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = p.name;
+        if (state.preset === key) btn.classList.add("active");
+        btn.addEventListener("click", () => {
+          state.preset = key;
+          state.adc = p.adc;
+          state.loss = p.loss;
+          state.drift = p.drift;
+          state.mode = p.mode;
+          state.burst = p.burst;
+          bar.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          syncControls();
+          render();
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function render() {
+      const { ideal, impaired, droppedMask } = buildSeries();
+
+      let sumIdealSq = 0, sumImpSq = 0, sumDevSq = 0, validDevCount = 0, gapTotal = 0;
+      for (let i = 0; i < M; i++) {
+        sumIdealSq += ideal[i] * ideal[i];
+        if (droppedMask[i]) gapTotal++;
+        if (Number.isFinite(impaired[i])) {
+          sumImpSq += impaired[i] * impaired[i];
+          const d = impaired[i] - ideal[i];
+          sumDevSq += d * d;
+          validDevCount++;
+        }
+      }
+
+      document.getElementById("idealRms").textContent = `${Math.sqrt(sumIdealSq / M).toFixed(3)} V`;
+      document.getElementById("impRms").textContent = `${Math.sqrt(sumImpSq / Math.max(1, validDevCount)).toFixed(3)} V`;
+      document.getElementById("devRmse").textContent = `${Math.sqrt(sumDevSq / Math.max(1, validDevCount)).toFixed(3)} V`;
+      document.getElementById("gapCount").textContent = `${gapTotal} / ${M}`;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width, h = rect.height;
+      const pad = { l: 46, r: 16, t: 22, b: 30 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      const yMin = -2.6, yMax = 2.6;
+      const toX = (i) => pad.l + (i / (M - 1)) * pw;
+      const toY = (v) => pad.t + (1 - (v - yMin) / (yMax - yMin)) * ph;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "#182336";
+      for (let g = 0; g <= 4; g++) {
+        const y = pad.t + (ph * g) / 4;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+      }
+
+      // Ideal curve
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ideal.forEach((v, i) => {
+        const x = toX(i), y = toY(v);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Impaired curve (break on NaN)
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 2;
+      let penDown = false;
+      ctx.beginPath();
+      impaired.forEach((v, i) => {
+        if (!Number.isFinite(v)) { penDown = false; return; }
+        const x = toX(i), y = toY(v);
+        if (!penDown) { ctx.moveTo(x, y); penDown = true; }
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Crosshair
+      const idx = Math.max(0, Math.min(M - 1, state.cursorIdx));
+      const cx = toX(idx);
+      ctx.save();
+      ctx.strokeStyle = "#f59e0b";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, h - pad.b); ctx.stroke();
+      ctx.restore();
+
+      const impValStr = Number.isFinite(impaired[idx]) ? `${impaired[idx].toFixed(3)} V` : "NaN (Gap)";
+      document.getElementById("cursorReadout").textContent =
+        `k=${idx} (${((idx / FS) * 1000).toFixed(1)} ms) | ideal=${ideal[idx].toFixed(3)} V | imp=${impValStr}`;
+
+      ctx.fillStyle = "#93a4bc";
+      ctx.font = "11px monospace";
+      ctx.fillText("Blue: Ideal Signal | Green: Impaired Signal | Amber: Crosshair", pad.l, 14);
+    }
+
+    function updateCursorFromPointer(e) {
+      const rect = canvas.getBoundingClientRect();
+      const padL = 46, padR = 16;
+      const pw = Math.max(1, rect.width - padL - padR);
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left - padL) / pw));
+      state.cursorIdx = Math.round(ratio * (M - 1));
+      render();
+    }
+
+    canvas.addEventListener("pointermove", updateCursorFromPointer);
+    canvas.addEventListener("pointerdown", updateCursorFromPointer);
+
+    document.getElementById("adcToggle").addEventListener("change", (e) => { state.adc = e.target.checked; render(); });
+    document.getElementById("lossToggle").addEventListener("change", (e) => { state.loss = e.target.checked; render(); });
+    document.getElementById("driftToggle").addEventListener("change", (e) => { state.drift = e.target.checked; render(); });
+    document.getElementById("lossMode").addEventListener("change", (e) => { state.mode = e.target.value; render(); });
+    document.getElementById("lossBurstWidth").addEventListener("input", (e) => {
+      state.burst = Number(e.target.value);
+      document.getElementById("burstVal").textContent = `${state.burst}`;
+      render();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      state.preset = "ideal";
+      state.adc = false; state.loss = false; state.drift = false; state.mode = "zoh"; state.burst = 12;
+      syncControls();
+      initPresets();
+      render();
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", async () => {
+      const payload = {
+        buffer_length: M,
+        sample_rate_hz: FS,
+        state,
+        metrics: {
+          ideal_rms_v: document.getElementById("idealRms").textContent,
+          impaired_rms_v: document.getElementById("impRms").textContent,
+          deviation_rmse_v: document.getElementById("devRmse").textContent,
+          dropped_masked: document.getElementById("gapCount").textContent
+        }
+      };
+      const text = JSON.stringify(payload, null, 2);
+      const statusEl = document.getElementById("exportStatus");
+      try {
+        await navigator.clipboard.writeText(text);
+        statusEl.textContent = "Copied JSON snapshot to clipboard.";
+      } catch {
+        statusEl.textContent = `JSON ready (${text.length} chars).`;
+      }
+    });
+
+    window.addEventListener("resize", render);
+    syncControls();
+    initPresets();
+    render();
+  </script>
+</body>
+</html>

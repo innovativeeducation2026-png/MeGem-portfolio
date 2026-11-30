@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Harmonic Audio Synthesizer &amp; Spectrum Lab</title>
+  <style>
+    :root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+    header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+    h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+    .wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+    @media(max-width:940px){.wrap{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+    .card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+    .ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+    input[type=range],textarea{width:100%;accent-color:var(--accent)}
+    textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+    button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+    button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+    .partials-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+    .p-cell{background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:6px;text-align:center}
+    .p-cell label{display:block;font-size:0.7rem;color:var(--muted);margin-bottom:3px}
+    .p-cell input{writing-mode:vertical-lr;direction:rtl;width:100%;height:68px;accent-color:var(--ok)}
+    .p-cell span{display:block;font-family:ui-monospace,monospace;font-size:0.68rem;margin-top:2px}
+    canvas{width:100%;height:215px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px;margin-bottom:12px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:10px}
+    .kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+    .kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+    .kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+    .mono{font-family:ui-monospace,monospace}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Harmonic Audio Synthesizer &amp; Spectrum Lab</h1>
+      <div class="sub">Web Audio PeriodicWave · 24 harmonics · Oscilloscope &amp; spectrum · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="audioBtn" type="button">Start Audio</button>
+      <button id="jsonBtn" type="button">Export JSON</button>
+      <button id="csvBtn" type="button">Export CSV</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <aside>
+      <div class="card">
+        <h2>Waveform Presets</h2>
+        <div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="card">
+        <h2>Fundamental &amp; Gain</h2>
+        <div class="ctrl"><div class="row"><span>Fundamental f_0</span><span class="mono" id="f0Out">111.0 Hz</span></div><input id="f0In" type="range" min="55" max="440" step="1" value="111" /></div>
+        <div class="ctrl"><div class="row"><span>Master Gain</span><span class="mono" id="gainOut">0.20</span></div><input id="gainIn" type="range" min="0" max="0.6" step="0.01" value="0.20" /></div>
+        <div id="audioStatus" class="sub mono">Audio idle (click Start Audio)</div>
+      </div>
+      <div class="card">
+        <h2>Harmonics (n = 1..24)</h2>
+        <div class="partials-grid" id="partialsGrid"></div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <canvas id="scopeCanvas"></canvas>
+        <canvas id="specCanvas" style="margin-bottom:4px"></canvas>
+        <div class="kpis">
+          <div class="kpi"><small>Fundamental f_0</small><strong id="kpiF0">111.0 Hz</strong></div>
+          <div class="kpi"><small>Period T = 1/f_0</small><strong id="kpiPeriod">9.009 ms</strong></div>
+          <div class="kpi"><small>Active Partials</small><strong id="kpiActive">1 / 24</strong></div>
+          <div class="kpi"><small>Normalized RMS</small><strong id="kpiRms">0.000</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+        <div class="ctrl">
+          <div class="row"><span>Worksheet Observations (1/n vs 1/n² roll-off, odd vs all harmonics, timbre &amp; RMS)</span></div>
+          <textarea id="wsNotes" placeholder="Compare sawtooth (1/n) and triangle (1/n²) high-frequency roll-off and perceived brightness..."></textarea>
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Fourier Synthesis &amp; Spectral Analysis (/10)</span><span class="mono" id="r1Out">9</span></div>
+          <input id="r1In" type="range" min="0" max="10" step="1" value="9" />
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Timbre &amp; Time-Frequency Interpretation (/10)</span><span class="mono" id="r2Out">9</span></div>
+          <input id="r2In" type="range" min="0" max="10" step="1" value="9" />
+        </div>
+        <div class="mono" id="rTot">Rubric Score: 18 / 20</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const N = 24;
+    const PRESETS = {
+      sine: { name: "Sine", fn: (n) => n === 1 ? 1.0 : 0.0 },
+      saw: { name: "Sawtooth", fn: (n) => 1.0 / n },
+      square: { name: "Square", fn: (n) => (n % 2 === 1) ? 1.0 / n : 0.0 },
+      triangle: { name: "Triangle", fn: (n) => (n % 2 === 1) ? 1.0 / (n * n) : 0.0 },
+      formant: { name: "Formant", fn: (n) => Math.exp(-Math.pow((n - 5) / 2.2, 2)) }
+    };
+    const st = {
+      preset: "saw", f0: 111, gain: 0.20,
+      amps: Array.from({ length: N }, (_, i) => Number(PRESETS.saw.fn(i + 1).toFixed(2))),
+      playing: false, ctx: null, osc: null, gainNode: null
+    };
+    const scopeC = document.getElementById("scopeCanvas"), sCtx = scopeC.getContext("2d");
+    const specC = document.getElementById("specCanvas"), spCtx = specC.getContext("2d");
+
+    function evalWave(phaseNorm) {
+      let s = 0;
+      for (let i = 0; i < N; i++) {
+        if (st.amps[i] > 0) s += st.amps[i] * Math.sin(2 * Math.PI * (i + 1) * phaseNorm);
+      }
+      return s;
+    }
+
+    function updateAudio() {
+      if (!st.playing || !st.ctx || !st.osc || !st.gainNode) return;
+      const real = new Float32Array(N + 1), imag = new Float32Array(N + 1);
+      for (let n = 1; n <= N; n++) imag[n] = -st.amps[n - 1];
+      st.osc.setPeriodicWave(st.ctx.createPeriodicWave(real, imag));
+      st.osc.frequency.setTargetAtTime(st.f0, st.ctx.currentTime, 0.015);
+      st.gainNode.gain.setTargetAtTime(st.gain, st.ctx.currentTime, 0.02);
+    }
+
+    async function toggleAudio() {
+      if (!st.playing) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!st.ctx) st.ctx = new AC();
+        if (st.ctx.state === "suspended") await st.ctx.resume();
+        st.osc = st.ctx.createOscillator();
+        st.gainNode = st.ctx.createGain();
+        st.gainNode.gain.value = st.gain;
+        st.osc.connect(st.gainNode); st.gainNode.connect(st.ctx.destination);
+        st.osc.start(); st.playing = true;
+        updateAudio();
+        audioBtn.textContent = "Stop Audio"; audioBtn.classList.add("active");
+        audioStatus.textContent = `Playing ${st.f0.toFixed(1)} Hz (${st.ctx.sampleRate} Hz)`;
+      } else {
+        if (st.osc) { try { st.osc.stop(); st.osc.disconnect(); } catch {} st.osc = null; }
+        if (st.gainNode) { try { st.gainNode.disconnect(); } catch {} st.gainNode = null; }
+        st.playing = false;
+        audioBtn.textContent = "Start Audio"; audioBtn.classList.remove("active");
+        audioStatus.textContent = "Audio stopped.";
+      }
+    }
+
+    function buildPartials() {
+      partialsGrid.innerHTML = "";
+      st.amps.forEach((amp, idx) => {
+        const n = idx + 1, cell = document.createElement("div");
+        cell.className = "p-cell";
+        cell.innerHTML = `<label for="p_${n}">n=${n}</label><input id="p_${n}" type="range" min="0" max="1" step="0.01" value="${amp.toFixed(2)}" /><span>${amp.toFixed(2)}</span>`;
+        const inp = cell.querySelector("input"), out = cell.querySelector("span");
+        inp.addEventListener("input", (e) => {
+          st.amps[idx] = Number(e.target.value);
+          out.textContent = st.amps[idx].toFixed(2);
+          updateAudio(); render();
+        });
+        partialsGrid.appendChild(cell);
+      });
+    }
+
+    function initPresets() {
+      presetBar.innerHTML = "";
+      Object.entries(PRESETS).forEach(([k, p]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = p.name;
+        if (st.preset === k) b.classList.add("active");
+        b.addEventListener("click", () => {
+          st.preset = k;
+          st.amps = Array.from({ length: N }, (_, i) => Number(p.fn(i + 1).toFixed(2)));
+          buildPartials(); initPresets(); updateAudio(); render();
+        });
+        presetBar.appendChild(b);
+      });
+    }
+
+    function fit(c, ctx) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), r = c.getBoundingClientRect();
+      c.width = Math.max(240, Math.floor(r.width * dpr));
+      c.height = Math.max(150, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: r.width, h: r.height };
+    }
+
+    function render() {
+      f0Out.textContent = `${st.f0.toFixed(1)} Hz`;
+      gainOut.textContent = st.gain.toFixed(2);
+      kpiF0.textContent = `${st.f0.toFixed(1)} Hz`;
+      kpiPeriod.textContent = `${((1 / st.f0) * 1000).toFixed(3)} ms`;
+      kpiActive.textContent = `${st.amps.filter((v) => v > 0.005).length} / ${N}`;
+
+      const ss = fit(scopeC, sCtx); sCtx.clearRect(0, 0, ss.w, ss.h);
+      const samples = 400, raw = [];
+      let peak = 1e-3, sumSq = 0;
+      for (let i = 0; i < samples; i++) {
+        const v = evalWave((i / (samples - 1)) * 3);
+        raw.push(v);
+        if (Math.abs(v) > peak) peak = Math.abs(v);
+        sumSq += v * v;
+      }
+      const scale = 1 / Math.max(1, peak);
+      kpiRms.textContent = (Math.sqrt(sumSq / samples) * scale).toFixed(3);
+
+      const cy = ss.h * 0.5, ampPx = ss.h * 0.38;
+      sCtx.strokeStyle = "#182336"; sCtx.beginPath(); sCtx.moveTo(0, cy); sCtx.lineTo(ss.w, cy); sCtx.stroke();
+      sCtx.strokeStyle = "#38bdf8"; sCtx.lineWidth = 2; sCtx.beginPath();
+      raw.forEach((v, i) => {
+        const x = (i / (samples - 1)) * ss.w, y = cy - v * scale * ampPx;
+        if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+      });
+      sCtx.stroke();
+
+      const sp = fit(specC, spCtx); spCtx.clearRect(0, 0, sp.w, sp.h);
+      const pad = { l: 34, r: 12, t: 14, b: 24 }, pw = sp.w - pad.l - pad.r, ph = sp.h - pad.t - pad.b, bw = pw / N;
+      st.amps.forEach((a, idx) => {
+        const bh = a * ph, x = pad.l + idx * bw + 2, y = pad.t + (ph - bh);
+        spCtx.fillStyle = a > 0 ? "#34d399" : "#1e293b";
+        spCtx.fillRect(x, y, Math.max(3, bw - 4), Math.max(2, bh));
+        if ((idx + 1) % 2 === 1) {
+          spCtx.fillStyle = "#93a4bc"; spCtx.font = "10px monospace";
+          spCtx.fillText(`${idx + 1}`, x + 1, sp.h - 7);
+        }
+      });
+    }
+
+    function updRubric() {
+      const a = Number(r1In.value), b = Number(r2In.value);
+      r1Out.textContent = a; r2Out.textContent = b;
+      rTot.textContent = `Rubric Score: ${a + b} / 20`;
+    }
+    r1In.addEventListener("input", updRubric); r2In.addEventListener("input", updRubric);
+
+    async function clip(txt, lbl) {
+      try { await navigator.clipboard.writeText(txt); audioStatus.textContent = `Copied ${lbl}.`; }
+      catch { audioStatus.textContent = `${lbl} ready (${txt.length} chars).`; }
+    }
+    jsonBtn.addEventListener("click", () => clip(JSON.stringify({ f0: st.f0, gain: st.gain, amps: st.amps, notes: wsNotes.value }, null, 2), "JSON"));
+    csvBtn.addEventListener("click", () => clip("partial,amplitude
+" + st.amps.map((a, i) => `${i + 1},${a}`).join("
+"), "CSV"));
+
+    audioBtn.addEventListener("click", toggleAudio);
+    f0In.addEventListener("input", (e) => { st.f0 = Number(e.target.value); updateAudio(); render(); });
+    gainIn.addEventListener("input", (e) => { st.gain = Number(e.target.value); updateAudio(); });
+    resetBtn.addEventListener("click", () => {
+      const p = PRESETS[st.preset] || PRESETS.saw;
+      st.amps = Array.from({ length: N }, (_, i) => Number(p.fn(i + 1).toFixed(2)));
+      buildPartials(); updateAudio(); render();
+    });
+    window.addEventListener("resize", render);
+
+    initPresets(); buildPartials(); render(); updRubric();
+  </script>
+</body>
+</html>

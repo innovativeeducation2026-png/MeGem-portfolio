@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MeGem Portfolio &amp; Lab Telemetry Analytics</title>
+  <style>
+    :root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+    header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--border)}
+    h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+    .wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(270px,340px) 1fr;gap:16px}
+    @media(max-width:920px){.wrap{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+    .card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+    button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.83rem;cursor:pointer}
+    button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+    .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media(max-width:1050px){.charts{grid-template-columns:1fr}}
+    canvas{width:100%;height:280px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+    .kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+    .kpi small{display:block;color:var(--muted);font-size:0.72rem;text-transform:uppercase}
+    .kpi strong{font-family:ui-monospace,monospace;font-size:0.98rem}
+    table{width:100%;border-collapse:collapse;margin-top:12px;font-size:0.82rem}
+    th,td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left}
+    th{color:var(--muted);font-weight:600}
+    .mono{font-family:ui-monospace,monospace}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Portfolio &amp; Lab Telemetry Analytics</h1>
+      <div class="sub">Module completion &amp; verification status · Category breakdown · JSON/CSV snapshot export</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="jsonBtn" type="button">Export JSON</button>
+      <button id="csvBtn" type="button">Export CSV</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <aside>
+      <div class="card">
+        <h2>Domain Filter</h2>
+        <div id="filterBar" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+        <div id="statusMsg" class="sub mono" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <h2>Portfolio Target</h2>
+        <div class="mono" style="font-size:0.82rem;line-height:1.55">
+          <div>Target Queue: 31 Simulators</div>
+          <div>Zero External Dependencies</div>
+          <div>DPR Canvas + Worksheet + 20-Mark Rubric</div>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <div class="charts">
+          <canvas id="barCanvas"></canvas>
+          <canvas id="scoreCanvas"></canvas>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><small>Filtered Labs</small><strong id="kpiCount">0</strong></div>
+          <div class="kpi"><small>Verified Ready</small><strong id="kpiReady">0</strong></div>
+          <div class="kpi"><small>Avg Rubric Score</small><strong id="kpiAvg">0.0 / 20</strong></div>
+          <div class="kpi"><small>Total File KB</small><strong id="kpiKb">0.0 KB</strong></div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Module</th><th>Domain</th><th>Status</th><th>Size</th><th>Rubric</th></tr>
+          </thead>
+          <tbody id="modTable"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const MODULES = [
+      { name: "vector_simulator.html", domain: "Mechanics", status: "Verified", kb: 14.2, score: 19 },
+      { name: "atom_valley_dashboard.html", domain: "Systems", status: "Verified", kb: 15.8, score: 18 },
+      { name: "Signal_Telemetry_Window_Lab.html", domain: "Signals", status: "Verified", kb: 16.4, score: 19 },
+      { name: "Model_Scope_Simplifications_Lab.html", domain: "Systems", status: "Verified", kb: 16.8, score: 19 },
+      { name: "Apex-pendulum.html", domain: "Mechanics", status: "Verified", kb: 16.5, score: 20 },
+      { name: "Quad-gyro.html", domain: "Mechanics", status: "Verified", kb: 13.2, score: 19 },
+      { name: "Dhr_chassis_sim.html", domain: "Mechanics", status: "Verified", kb: 10.8, score: 19 },
+      { name: "Audio_synthesizer.html", domain: "Signals", status: "Verified", kb: 12.8, score: 19 }
+    ];
+
+    const st = { domain: "All" };
+    const barC = document.getElementById("barCanvas"), bCtx = barC.getContext("2d");
+    const scoreC = document.getElementById("scoreCanvas"), sCtx = scoreC.getContext("2d");
+
+    function getFiltered() {
+      return st.domain === "All" ? MODULES : MODULES.filter((m) => m.domain === st.domain);
+    }
+
+    function fit(c, ctx) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const r = c.getBoundingClientRect();
+      c.width = Math.max(240, Math.floor(r.width * dpr));
+      c.height = Math.max(180, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: r.width, h: r.height };
+    }
+
+    function render() {
+      const rows = getFiltered();
+      const ready = rows.filter((m) => m.status === "Verified").length;
+      const avg = rows.length ? rows.reduce((a, b) => a + b.score, 0) / rows.length : 0;
+      const totalKb = rows.reduce((a, b) => a + b.kb, 0);
+
+      document.getElementById("kpiCount").textContent = `${rows.length}`;
+      document.getElementById("kpiReady").textContent = `${ready} / ${rows.length}`;
+      document.getElementById("kpiAvg").textContent = `${avg.toFixed(1)} / 20`;
+      document.getElementById("kpiKb").textContent = `${totalKb.toFixed(1)} KB`;
+
+      const tbody = document.getElementById("modTable");
+      tbody.innerHTML = rows.map((m) => `<tr><td class="mono">${m.name}</td><td>${m.domain}</td><td style="color:#34d399">${m.status}</td><td class="mono">${m.kb.toFixed(1)} KB</td><td class="mono">${m.score}/20</td></tr>`).join("");
+
+      // Size chart
+      const bs = fit(barC, bCtx);
+      bCtx.clearRect(0, 0, bs.w, bs.h);
+      const pad = { l: 34, r: 12, t: 24, b: 30 };
+      const pw = bs.w - pad.l - pad.r, ph = bs.h - pad.t - pad.b;
+      const maxKb = Math.max(20, ...rows.map((r) => r.kb));
+      const bw = pw / Math.max(1, rows.length);
+      bCtx.fillStyle = "#93a4bc"; bCtx.font = "11px monospace";
+      bCtx.fillText("Module Footprint (KB)", pad.l, 14);
+      rows.forEach((r, i) => {
+        const hBar = (r.kb / maxKb) * ph;
+        const x = pad.l + i * bw + 3, y = pad.t + (ph - hBar);
+        bCtx.fillStyle = "#38bdf8";
+        bCtx.fillRect(x, y, Math.max(6, bw - 6), hBar);
+        bCtx.fillStyle = "#93a4bc"; bCtx.font = "10px monospace";
+        bCtx.fillText(`M${i + 1}`, x + 2, bs.h - 10);
+      });
+
+      // Rubric score chart
+      const ss = fit(scoreC, sCtx);
+      sCtx.clearRect(0, 0, ss.w, ss.h);
+      const spw = ss.w - pad.l - pad.r, sph = ss.h - pad.t - pad.b;
+      const sbw = spw / Math.max(1, rows.length);
+      sCtx.fillStyle = "#93a4bc"; sCtx.font = "11px monospace";
+      sCtx.fillText("Rubric Score (/20)", pad.l, 14);
+      rows.forEach((r, i) => {
+        const hBar = (r.score / 20) * sph;
+        const x = pad.l + i * sbw + 3, y = pad.t + (sph - hBar);
+        sCtx.fillStyle = "#34d399";
+        sCtx.fillRect(x, y, Math.max(6, sbw - 6), hBar);
+        sCtx.fillStyle = "#93a4bc"; sCtx.font = "10px monospace";
+        sCtx.fillText(`${r.score}`, x + 2, ss.h - 10);
+      });
+    }
+
+    function initFilters() {
+      const bar = document.getElementById("filterBar");
+      bar.innerHTML = "";
+      ["All", "Mechanics", "Signals", "Systems"].forEach((d) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = d;
+        if (st.domain === d) b.classList.add("active");
+        b.addEventListener("click", () => { st.domain = d; initFilters(); render(); });
+        bar.appendChild(b);
+      });
+    }
+
+    async function copyText(txt, label) {
+      const el = document.getElementById("statusMsg");
+      try { await navigator.clipboard.writeText(txt); el.textContent = `Copied ${label}.`; }
+      catch { el.textContent = `${label} (${txt.length} chars).`; }
+    }
+
+    document.getElementById("jsonBtn").addEventListener("click", () => copyText(JSON.stringify(getFiltered(), null, 2), "JSON"));
+    document.getElementById("csvBtn").addEventListener("click", () => {
+      const csv = ["module,domain,status,kb,score", ...getFiltered().map((r) => `${r.name},${r.domain},${r.status},${r.kb},${r.score}`)].join("
+");
+      copyText(csv, "CSV");
+    });
+
+    window.addEventListener("resize", render);
+    initFilters();
+    render();
+  </script>
+</body>
+</html>

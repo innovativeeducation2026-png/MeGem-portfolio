@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quad-Gyro &amp; CMG Precession Workbench</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192232;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #f59e0b;
+      --border: #263349;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(290px, 360px) 1fr;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card h2 { font-size: 0.95rem; margin: 0 0 10px 0; color: var(--accent); }
+    .ctrl { margin-bottom: 10px; }
+    .ctrl-top { display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    button.active { background: #0c4a6e; border-color: var(--accent); color: #fff; }
+    .rotors-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    canvas {
+      width: 100%;
+      height: 450px;
+      display: block;
+      background: #070b11;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas:active { cursor: grabbing; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .kpi small { display: block; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+    .kpi strong { font-size: 0.98rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Quad-Gyro &amp; CMG Precession Workbench</h1>
+      <div class="sub">Coupled, Independent &amp; CMG modes · Orbitable 3D L, τ &amp; Ω_p vectors · Rotor spin toggles &amp; nutation kick</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button id="kickBtn" type="button">Nutation Kick</button>
+      <button id="pauseBtn" type="button">Pause</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="card">
+        <h2>Operating Mode</h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;" id="modeBar">
+          <button type="button" data-mode="coupled" class="active">Coupled</button>
+          <button type="button" data-mode="independent">Independent</button>
+          <button type="button" data-mode="cmg">CMG</button>
+        </div>
+        <div id="modeDesc" class="sub" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Quad-Rotor Spin Toggles</h2>
+        <div class="rotors-grid" id="rotorToggles"></div>
+        <div class="ctrl">
+          <div class="ctrl-top"><span>Rotor Spin Speed (ω_s)</span><span class="mono" id="spinVal">120 rad/s</span></div>
+          <input id="spinInput" type="range" min="10" max="260" step="5" value="120" />
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><span>Applied Torque (τ)</span><span class="mono" id="torqueVal">3.5 N·m</span></div>
+          <input id="torqueInput" type="range" min="0" max="12" step="0.25" value="3.5" />
+        </div>
+        <div class="ctrl">
+          <div class="ctrl-top"><span>Rotor Inertia (I)</span><span class="mono" id="inertiaVal">0.040 kg·m²</span></div>
+          <input id="inertiaInput" type="range" min="0.01" max="0.12" step="0.005" value="0.040" />
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <div class="sub" style="margin-bottom:8px;">Drag canvas to orbit 3D view · <span style="color:#38bdf8;">Blue: Angular Momentum L</span> · <span style="color:#f59e0b;">Amber: Torque τ</span> · <span style="color:#34d399;">Green: Precession Ω_p</span></div>
+        <canvas id="gyroCanvas"></canvas>
+        <div class="kpis">
+          <div class="kpi"><small>|L| Magnitude</small><strong id="kpiL">0.00 N·m·s</strong></div>
+          <div class="kpi"><small>Precession |Ω_p|</small><strong id="kpiOmegaP">0.00 rad/s</strong></div>
+          <div class="kpi"><small>Nutation Angle θ_n</small><strong id="kpiNut">0.0°</strong></div>
+          <div class="kpi"><small>Active Rotors</small><strong id="kpiRotors">4 / 4</strong></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const MODE_INFO = {
+      coupled: "Coupled quad-gyro frame: active rotors sum into net angular momentum L with deterministic precession under torque τ.",
+      independent: "Independent axis mode: each active rotor contributes along its local axis with lighter frame coupling.",
+      cmg: "Control Moment Gyro mode: gimbal/torque response amplifies steering authority proportional to net rotor momentum."
+    };
+
+    const state = {
+      mode: "coupled",
+      rotors: [true, true, true, true],
+      spin: 120,
+      torque: 3.5,
+      inertia: 0.04,
+      yaw: 0.62,
+      pitch: 0.36,
+      precessAngle: 0,
+      nutPhase: 0,
+      nutAmp: 0.06,
+      paused: false,
+      dragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    const canvas = document.getElementById("gyroCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function initRotorButtons() {
+      const wrap = document.getElementById("rotorToggles");
+      wrap.innerHTML = "";
+      state.rotors.forEach((active, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = `Rotor ${idx + 1}: ${active ? "ON" : "OFF"}`;
+        if (active) btn.classList.add("active");
+        btn.addEventListener("click", () => {
+          state.rotors[idx] = !state.rotors[idx];
+          initRotorButtons();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function project3D(v, cx, cy, scale) {
+      const cyaw = Math.cos(state.yaw), syaw = Math.sin(state.yaw);
+      const cpitch = Math.cos(state.pitch), spitch = Math.sin(state.pitch);
+      const x1 = v[0] * cyaw - v[1] * syaw;
+      const y1 = v[0] * syaw + v[1] * cyaw;
+      const z2 = v[2] * cpitch - y1 * spitch;
+      return [cx + x1 * scale, cy - z2 * scale];
+    }
+
+    function drawVec3(origin, vec, color, cx, cy, scale, label) {
+      const p0 = project3D(origin, cx, cy, scale);
+      const p1 = project3D([origin[0] + vec[0], origin[1] + vec[1], origin[2] + vec[2]], cx, cy, scale);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p1[0], p1[1], 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "12px monospace";
+      ctx.fillText(label, p1[0] + 7, p1[1] - 5);
+      ctx.restore();
+    }
+
+    function stepPhysics(dt) {
+      if (state.paused) return;
+      const activeCount = state.rotors.filter(Boolean).length;
+      const modeGain = state.mode === "cmg" ? 1.45 : state.mode === "coupled" ? 1.0 : 0.65;
+      const Lmag = activeCount * state.inertia * state.spin * modeGain;
+      const omegaP = Lmag > 1e-4 ? (state.torque / Lmag) : 0;
+
+      state.precessAngle += omegaP * dt;
+      state.nutPhase += (8 + state.spin * 0.08) * dt;
+      state.nutAmp = Math.max(0.01, state.nutAmp * Math.exp(-0.45 * dt));
+
+      const nutDeg = ((state.nutAmp * Math.cos(state.nutPhase) * 180) / Math.PI);
+      document.getElementById("kpiL").textContent = `${Lmag.toFixed(2)} N·m·s`;
+      document.getElementById("kpiOmegaP").textContent = `${omegaP.toFixed(2)} rad/s`;
+      document.getElementById("kpiNut").textContent = `${nutDeg.toFixed(1)}°`;
+      document.getElementById("kpiRotors").textContent = `${activeCount} / 4`;
+    }
+
+    function drawScene() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(260, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width, h = rect.height;
+      const cx = w * 0.5, cy = h * 0.54;
+      const scale = Math.min(w, h) * 0.24;
+      ctx.clearRect(0, 0, w, h);
+
+      // Reference axes
+      drawVec3([0, 0, 0], [1.6, 0, 0], "#334155", cx, cy, scale, "X");
+      drawVec3([0, 0, 0], [0, 1.6, 0], "#334155", cx, cy, scale, "Y");
+      drawVec3([0, 0, 0], [0, 0, 1.6], "#334155", cx, cy, scale, "Z");
+
+      // Precessing angular momentum vector L
+      const tilt = 0.55 + state.nutAmp * Math.cos(state.nutPhase);
+      const Lvec = [
+        1.8 * Math.sin(tilt) * Math.cos(state.precessAngle),
+        1.8 * Math.sin(tilt) * Math.sin(state.precessAngle),
+        1.8 * Math.cos(tilt)
+      ];
+      const tauVec = [0, 0, Math.min(2.0, state.torque * 0.22)];
+      const omegaPVec = [
+        -1.2 * Math.sin(state.precessAngle),
+        1.2 * Math.cos(state.precessAngle),
+        0.2
+      ];
+
+      drawVec3([0, 0, 0], Lvec, "#38bdf8", cx, cy, scale, "L");
+      drawVec3([0, 0, 0], tauVec, "#f59e0b", cx, cy, scale, "τ");
+      drawVec3([0, 0, 0], omegaPVec, "#34d399", cx, cy, scale, "Ω_p");
+    }
+
+    function syncLabels() {
+      document.getElementById("spinVal").textContent = `${state.spin} rad/s`;
+      document.getElementById("torqueVal").textContent = `${state.torque.toFixed(2)} N·m`;
+      document.getElementById("inertiaVal").textContent = `${state.inertia.toFixed(3)} kg·m²`;
+      document.getElementById("modeDesc").textContent = MODE_INFO[state.mode];
+    }
+
+    document.querySelectorAll("#modeBar button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#modeBar button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.mode = btn.dataset.mode;
+        syncLabels();
+      });
+    });
+
+    canvas.addEventListener("pointerdown", (e) => { state.dragging = true; state.lastX = e.clientX; state.lastY = e.clientY; });
+    window.addEventListener("pointermove", (e) => {
+      if (!state.dragging) return;
+      state.yaw += (e.clientX - state.lastX) * 0.01;
+      state.pitch = Math.max(-1.4, Math.min(1.4, state.pitch + (e.clientY - state.lastY) * 0.01));
+      state.lastX = e.clientX; state.lastY = e.clientY;
+    });
+    window.addEventListener("pointerup", () => { state.dragging = false; });
+
+    document.getElementById("spinInput").addEventListener("input", (e) => { state.spin = Number(e.target.value); syncLabels(); });
+    document.getElementById("torqueInput").addEventListener("input", (e) => { state.torque = Number(e.target.value); syncLabels(); });
+    document.getElementById("inertiaInput").addEventListener("input", (e) => { state.inertia = Number(e.target.value); syncLabels(); });
+    document.getElementById("kickBtn").addEventListener("click", () => { state.nutAmp = Math.min(0.45, state.nutAmp + 0.24); });
+    document.getElementById("pauseBtn").addEventListener("click", (e) => {
+      state.paused = !state.paused;
+      e.target.textContent = state.paused ? "Resume" : "Pause";
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      state.rotors = [true, true, true, true];
+      state.spin = 120; state.torque = 3.5; state.inertia = 0.04; state.precessAngle = 0; state.nutAmp = 0.06;
+      document.getElementById("spinInput").value = 120;
+      document.getElementById("torqueInput").value = 3.5;
+      document.getElementById("inertiaInput").value = 0.04;
+      initRotorButtons();
+      syncLabels();
+    });
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      stepPhysics(dt);
+      drawScene();
+      requestAnimationFrame(loop);
+    }
+
+    initRotorButtons();
+    syncLabels();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

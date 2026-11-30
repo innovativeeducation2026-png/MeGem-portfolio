@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Power System Swing &amp; RoCoF Lab</title>
+  <style>
+    :root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+    header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+    h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+    .wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+    @media(max-width:940px){.wrap{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+    .card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+    .ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+    input[type=range],textarea{width:100%;accent-color:var(--accent)}
+    textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+    button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+    button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+    canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+    .kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+    .kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+    .kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+    .mono{font-family:ui-monospace,monospace}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Power System Swing &amp; RoCoF Lab</h1>
+      <div class="sub">Swing equation transient · Initial RoCoF (df/dt) · Frequency nadir · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="jsonBtn" type="button">Export JSON</button>
+      <button id="csvBtn" type="button">Export CSV</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <aside>
+      <div class="card">
+        <h2>Disturbance Presets</h2>
+        <div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="card">
+        <h2>Grid &amp; Response Parameters</h2>
+        <div class="ctrl"><div class="row"><span>Nominal Freq f_0</span><span class="mono" id="f0Out">50.0 Hz</span></div><input id="f0In" type="range" min="50" max="60" step="10" value="50" /></div>
+        <div class="ctrl"><div class="row"><span>System Inertia H</span><span class="mono" id="hOut">4.0 s</span></div><input id="hIn" type="range" min="1.5" max="10.0" step="0.25" value="4.0" /></div>
+        <div class="ctrl"><div class="row"><span>Power Imbalance ΔP</span><span class="mono" id="dpOut">-120 MW</span></div><input id="dpIn" type="range" min="-400" max="400" step="10" value="-120" /></div>
+        <div class="ctrl"><div class="row"><span>Grid Base S_base</span><span class="mono" id="sbOut">4000 MVA</span></div><input id="sbIn" type="range" min="1000" max="15000" step="250" value="4000" /></div>
+        <div class="ctrl"><div class="row"><span>Damping D (pu/pu)</span><span class="mono" id="dOut">1.5</span></div><input id="dIn" type="range" min="0.2" max="6.0" step="0.1" value="1.5" /></div>
+        <div class="ctrl"><div class="row"><span>BESS Fast Support</span><span class="mono" id="bessOut">0 MW</span></div><input id="bessIn" type="range" min="0" max="200" step="5" value="0" /></div>
+        <div id="statusMsg" class="sub mono">Ready · ΔP &lt; 0 models generation deficit / load increase</div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <canvas id="swingCanvas"></canvas>
+        <div class="kpis">
+          <div class="kpi"><small>Initial RoCoF</small><strong id="kpiRocof">0.000 Hz/s</strong></div>
+          <div class="kpi"><small>Freq Nadir / Peak</small><strong id="kpiExtremum">50.000 Hz</strong></div>
+          <div class="kpi"><small>Steady-State Freq</small><strong id="kpiSs">50.000 Hz</strong></div>
+          <div class="kpi"><small>Net ΔP_pu</small><strong id="kpiDpu">0.000 pu</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+        <div class="ctrl">
+          <div class="row"><span>Worksheet Observations (2H/f0 scaling, inertia vs damping, BESS arrest of RoCoF/nadir)</span></div>
+          <textarea id="wsNotes" placeholder="Compare initial RoCoF and frequency nadir with and without BESS fast frequency response..."></textarea>
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Swing Equation &amp; RoCoF Derivation (/10)</span><span class="mono" id="r1Out">9</span></div>
+          <input id="r1In" type="range" min="0" max="10" step="1" value="9" />
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Frequency Stability &amp; BESS Evaluation (/10)</span><span class="mono" id="r2Out">8</span></div>
+          <input id="r2In" type="range" min="0" max="10" step="1" value="8" />
+        </div>
+        <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const PRESETS = {
+      load120: { name: "120 MW Deficit", f0: 50, h: 4.0, dp: -120, sb: 4000, d: 1.5, bess: 0 },
+      lowH: { name: "Low-H Gen Trip", f0: 50, h: 2.0, dp: -220, sb: 4000, d: 1.2, bess: 0 },
+      bessFast: { name: "BESS Arrest", f0: 50, h: 2.5, dp: -220, sb: 4000, d: 1.5, bess: 110 },
+      highInertia: { name: "High Inertia", f0: 50, h: 8.0, dp: -120, sb: 4000, d: 2.0, bess: 0 }
+    };
+    const st = { preset: "load120", f0: 50, h: 4.0, dp: -120, sb: 4000, d: 1.5, bess: 0 };
+    const cv = document.getElementById("swingCanvas"), ctx = cv.getContext("2d");
+
+    function simulate() {
+      const tEnd = 10.0, dt = 0.02, steps = Math.floor(tEnd / dt);
+      const netMw = st.dp + (st.dp < 0 ? st.bess : -st.bess);
+      const dpPu = netMw / Math.max(1, st.sb);
+      const rocof0 = (st.f0 / (2 * st.h)) * dpPu; // Hz/s at t = 0+
+      const dfSs = dpPu / Math.max(0.05, st.d);
+      const fSs = st.f0 + dfSs;
+
+      let df = 0, extremum = st.f0;
+      const trace = [{ t: 0, f: st.f0 }];
+      for (let i = 1; i <= steps; i++) {
+        const t = i * dt;
+        const ddfDt = (st.f0 / (2 * st.h)) * (dpPu - st.d * df);
+        df += ddfDt * dt;
+        const f = st.f0 + df;
+        if (Math.abs(f - st.f0) > Math.abs(extremum - st.f0)) extremum = f;
+        trace.push({ t, f });
+      }
+      return { trace, rocof0, extremum, fSs, dpPu };
+    }
+
+    function syncAndDraw() {
+      f0In.value = st.f0; hIn.value = st.h; dpIn.value = st.dp; sbIn.value = st.sb; dIn.value = st.d; bessIn.value = st.bess;
+      f0Out.textContent = `${st.f0.toFixed(1)} Hz`; hOut.textContent = `${st.h.toFixed(2)} s`;
+      dpOut.textContent = `${st.dp >= 0 ? "+" : ""}${st.dp} MW`; sbOut.textContent = `${st.sb} MVA`;
+      dOut.textContent = `${st.d.toFixed(1)}`; bessOut.textContent = `${st.bess} MW`;
+
+      const sim = simulate();
+      kpiRocof.textContent = `${sim.rocof0 >= 0 ? "+" : ""}${sim.rocof0.toFixed(3)} Hz/s`;
+      kpiExtremum.textContent = `${sim.extremum.toFixed(3)} Hz`;
+      kpiSs.textContent = `${sim.fSs.toFixed(3)} Hz`;
+      kpiDpu.textContent = `${sim.dpPu >= 0 ? "+" : ""}${sim.dpPu.toFixed(3)} pu`;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+      cv.width = Math.max(240, Math.floor(r.width * dpr));
+      cv.height = Math.max(200, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = r.width, h = r.height;
+      ctx.clearRect(0, 0, w, h);
+      const pad = { l: 54, r: 18, t: 20, b: 30 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      const spanHz = 1.2, fMin = st.f0 - spanHz, fMax = st.f0 + spanHz;
+      const yMap = (f) => pad.t + ((fMax - Math.max(fMin, Math.min(fMax, f))) / (fMax - fMin)) * ph;
+
+      // Nominal reference line
+      const ny = yMap(st.f0);
+      ctx.strokeStyle = "#334155"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(pad.l, ny); ctx.lineTo(pad.l + pw, ny); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#93a4bc"; ctx.font = "11px monospace";
+      ctx.fillText(`${st.f0.toFixed(1)} Hz`, 6, ny + 4);
+
+      // Initial RoCoF slope guide over first 1.5s
+      const tTan = 1.5, fTan = st.f0 + sim.rocof0 * tTan;
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(pad.l, yMap(st.f0)); ctx.lineTo(pad.l + (tTan / 10) * pw, yMap(fTan)); ctx.stroke();
+
+      // Frequency curve
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5; ctx.beginPath();
+      sim.trace.forEach((pt, idx) => {
+        const x = pad.l + (pt.t / 10) * pw, y = yMap(pt.f);
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#93a4bc"; ctx.font = "11px monospace";
+      ctx.fillText("0 s", pad.l, h - 9);
+      ctx.fillText("10 s", pad.l + pw - 26, h - 9);
+    }
+
+    function initPresets() {
+      presetBar.innerHTML = "";
+      Object.entries(PRESETS).forEach(([k, p]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = p.name;
+        if (st.preset === k) b.classList.add("active");
+        b.addEventListener("click", () => { st.preset = k; Object.assign(st, p); initPresets(); syncAndDraw(); });
+        presetBar.appendChild(b);
+      });
+    }
+
+    [["f0",true],["h",false],["dp",true],["sb",true],["d",false],["bess",true]].forEach(([k,isInt]) => {
+      document.getElementById(k + "In").addEventListener("input", (e) => {
+        st[k] = isInt ? parseInt(e.target.value, 10) : Number(e.target.value);
+        syncAndDraw();
+      });
+    });
+
+    function updRubric() {
+      const a = Number(r1In.value), b = Number(r2In.value);
+      r1Out.textContent = a; r2Out.textContent = b;
+      rTot.textContent = `Rubric Score: ${a + b} / 20`;
+    }
+    r1In.addEventListener("input", updRubric); r2In.addEventListener("input", updRubric);
+
+    async function clip(txt, lbl) {
+      try { await navigator.clipboard.writeText(txt); statusMsg.textContent = `Copied ${lbl}.`; }
+      catch { statusMsg.textContent = `${lbl} ready (${txt.length} chars).`; }
+    }
+    jsonBtn.addEventListener("click", () => clip(JSON.stringify({ state: st, summary: simulate(), notes: wsNotes.value }, null, 2), "JSON"));
+    csvBtn.addEventListener("click", () => {
+      const s = simulate();
+      clip(`t_s,freq_hz
+` + s.trace.filter((_, i) => i % 5 === 0).map((p) => `${p.t.toFixed(2)},${p.f.toFixed(4)}`).join("
+"), "CSV");
+    });
+    resetBtn.addEventListener("click", () => { Object.assign(st, PRESETS[st.preset] || PRESETS.load120); syncAndDraw(); });
+    window.addEventListener("resize", syncAndDraw);
+
+    initPresets(); syncAndDraw(); updRubric();
+  </script>
+</body>
+</html>

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atom Valley Corridor &amp; 20-Mark Assessment Workbench</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192232;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #f59e0b;
+      --border: #263349;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 1rem; margin: 0 0 10px 0; color: var(--accent); }
+    .card h3 { font-size: 0.92rem; margin: 12px 0 6px 0; color: var(--accent-2); }
+    button, select, input[type="number"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+    button { cursor: pointer; }
+    button.active { background: #0c4a6e; border-color: var(--accent); color: #fff; }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+    .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .kpi small { display: block; color: var(--muted); font-size: 0.74rem; text-transform: uppercase; }
+    .kpi strong { font-size: 1.05rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .band-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
+    .band-btn {
+      text-align: left;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      display: block;
+      width: 100%;
+    }
+    .band-btn.selected { border-color: var(--accent-2); background: #064e3b; }
+    .band-btn .pts { font-weight: 700; color: var(--accent-2); display: block; margin-bottom: 4px; }
+    .worked {
+      background: var(--panel-2);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      font-size: 0.86rem;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .status-ok { color: var(--accent-2); font-weight: 600; }
+    .status-warn { color: var(--warn); font-weight: 600; }
+    @media print {
+      header button, .no-print { display: none !important; }
+      body { background: #fff; color: #111; }
+      .card, .kpi, .worked, .band-btn { background: #fff; color: #111; border-color: #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Atom Valley Corridor &amp; 20-Mark Assessment Workbench</h1>
+      <div class="sub">Oldham · Rochdale · Bury regional infrastructure scenarios, student worksheet auto-grading, worked solutions &amp; 4 × 5-mark rubric</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <label class="sub"><input type="checkbox" id="lecturerMode" checked /> Lecturer Mode</label>
+      <button id="autoGradeBtn" type="button">Auto-Grade from Worksheet</button>
+      <button id="copyScoreBtn" type="button">Copy / 20 Summary</button>
+      <button id="printBtn" type="button">Print</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>1. Regional Corridor Scenario Workbench</h2>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;" id="scenarioTabs"></div>
+      <div id="scenarioDesc" class="sub"></div>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-top:12px;">
+        <div>
+          <label class="sub" for="gridHeadroom">Grid &amp; Substation Headroom (MW)</label>
+          <input id="gridHeadroom" type="range" min="20" max="200" step="5" value="110" style="width:100%;" />
+          <div class="mono sub" id="gridHeadroomVal">110 MW</div>
+        </div>
+        <div>
+          <label class="sub" for="transitShare">Active / Public Corridor Mode Share (%)</label>
+          <input id="transitShare" type="range" min="10" max="65" step="1" value="34" style="width:100%;" />
+          <div class="mono sub" id="transitShareVal">34%</div>
+        </div>
+        <div>
+          <label class="sub" for="phasingFactor">Phased Delivery Efficiency (0.50–1.00)</label>
+          <input id="phasingFactor" type="range" min="0.5" max="1.0" step="0.05" value="0.85" style="width:100%;" />
+          <div class="mono sub" id="phasingFactorVal">0.85</div>
+        </div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi"><small>Effective Corridor Capacity</small><strong id="kpiCap">0.0 MW-eq</strong></div>
+        <div class="kpi"><small>Marginal Efficiency ΔE/ΔMW</small><strong id="kpiMarginal">0.00</strong></div>
+        <div class="kpi"><small>Estimated Carbon Intensity Index</small><strong id="kpiCarbon">0.0</strong></div>
+        <div class="kpi"><small>Total Rubric Score</small><strong id="kpiTotalScore" class="status-ok">0 / 20</strong></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>2. Interactive Student Lab Worksheet</h2>
+        <p class="sub">Answer each checkpoint below, then click <strong>Check Answers</strong> or <strong>Auto-Grade from Worksheet</strong>.</p>
+
+        <h3>Q1. Capacity &amp; Phasing Calculation</h3>
+        <p class="sub">At headroom 110 MW, mode share 34%, and efficiency 0.85, compute index = 110 × (1 + 0.34) × 0.85.</p>
+        <input id="q1Input" type="number" step="0.1" placeholder="Enter value (e.g. 125.3)" />
+
+        <h3>Q2. Marginal Efficiency Mechanism</h3>
+        <select id="q2Select">
+          <option value="">-- Select primary mechanism --</option>
+          <option value="diminishing">Diminishing marginal returns as substation headroom approaches peak load</option>
+          <option value="infinite">Unlimited linear gain with zero congestion penalty</option>
+          <option value="unrelated">Corridor mode share has no effect on system load balance</option>
+        </select>
+
+        <h3>Q3. Two-Sentence Regional Reflection</h3>
+        <p class="sub">Write a concise two-sentence reflection on balancing industrial growth with local resilience across Oldham, Rochdale, and Bury.</p>
+        <textarea id="q3Text" rows="3" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px;" placeholder="Sentence 1... Sentence 2..."></textarea>
+
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="checkWorksheetBtn" type="button">Check Answers</button>
+          <span id="worksheetFeedback" class="sub"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. Step-by-Step Worked Solution Cards</h2>
+        <div class="worked">
+          <strong>Worked Step 1 — Composite Corridor Index:</strong><br/>
+          <span class="mono">Index = P_grid × (1 + s_mode) × η_phase</span>. For 110 MW, 34% (0.34), and 0.85:
+          <span class="mono">110 × 1.34 × 0.85 = 125.29</span>.
+        </div>
+        <div class="worked">
+          <strong>Worked Step 2 — Marginal Efficiency &amp; Bottlenecks:</strong><br/>
+          As load rises toward thermal and transformer limits, incremental gains flatten due to reinforcement lead times and feeder losses.
+        </div>
+        <div class="worked">
+          <strong>Worked Step 3 — Cross-Borough Coherence:</strong><br/>
+          Linking Oldham, Rochdale, and Bury industrial and residential nodes requires coordinated power, freight/commuter access, and skills pipelines rather than isolated site upgrades.
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="rubricSection">
+      <h2>4. Locked 4 × 5-Mark Rubric (Total = 20 Marks)</h2>
+      <p class="sub" id="rubricNote">Select a mark band (0, 1–2, 3–4, or 5) for each of the four equal-weight criteria.</p>
+      <div id="criteriaContainer"></div>
+      <div id="copyToast" class="sub" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      "corridor-core": {
+        name: "Multi-Site Corridor (Oldham · Rochdale · Bury)",
+        desc: "Balanced industrial and commuter corridor model linking power headroom, public/active transport mode share, and staged delivery.",
+        grid: 110, mode: 34, phase: 0.85
+      },
+      "grid-constrained": {
+        name: "Peak Grid Constraint Stress Test",
+        desc: "Tests higher industrial draw against tighter substation headroom and phased grid reinforcement.",
+        grid: 65, mode: 22, phase: 0.70
+      },
+      "modal-shift": {
+        name: "High Mode-Share & Phased Delivery",
+        desc: "Evaluates higher public/active travel share paired with strong delivery phasing.",
+        grid: 145, mode: 48, phase: 0.95
+      }
+    };
+
+    const CRITERIA = [
+      {
+        id: "c1",
+        title: "Criterion 1: Quantitative Corridor Modelling & Units (5 Marks)",
+        bands: [
+          { score: 0, label: "0 Marks", desc: "Missing calculations, wrong equations, or absent units throughout." },
+          { score: 2, label: "1–2 Marks", desc: "Attempts formula application with partial arithmetic or missing unit tracking." },
+          { score: 4, label: "3–4 Marks", desc: "Accurate corridor index calculation and clear units with minor rounding/interpretation notes." },
+          { score: 5, label: "5 Marks", desc: "Exact quantitative calculation, explicit units, and clear sensitivity check across parameters." }
+        ]
+      },
+      {
+        id: "c2",
+        title: "Criterion 2: Parameter Sweep & Marginal Trade-Offs (5 Marks)",
+        bands: [
+          { score: 0, label: "0 Marks", desc: "No sweep comparison or trade-off reasoning provided." },
+          { score: 2, label: "1–2 Marks", desc: "Notes single-variable change without comparing competing corridor constraints." },
+          { score: 4, label: "3–4 Marks", desc: "Compares grid headroom, mode share, and phasing trade-offs with sensible trends." },
+          { score: 5, label: "5 Marks", desc: "Systematic multi-scenario comparison identifying bottlenecks and marginal efficiency shifts." }
+        ]
+      },
+      {
+        id: "c3",
+        title: "Criterion 3: Systems & Regional Coupling Mechanism (5 Marks)",
+        bands: [
+          { score: 0, label: "0 Marks", desc: "Treats sites or infrastructure layers as completely disconnected." },
+          { score: 2, label: "1–2 Marks", desc: "Mentions regional links superficially without explaining cause-and-effect." },
+          { score: 4, label: "3–4 Marks", desc: "Explains how grid capacity, transport access, and phasing interact across the corridor." },
+          { score: 5, label: "5 Marks", desc: "Clear systems explanation connecting physical constraints, phasing risk, and regional outcomes." }
+        ]
+      },
+      {
+        id: "c4",
+        title: "Criterion 4: Concise Synthesis & Two-Sentence Reflection (5 Marks)",
+        bands: [
+          { score: 0, label: "0 Marks", desc: "No synthesis or reflection included." },
+          { score: 2, label: "1–2 Marks", desc: "Unclear or overly generic statement lacking concrete corridor evidence." },
+          { score: 4, label: "3–4 Marks", desc: "Coherent synthesis with accurate two-sentence structure and practical takeaway." },
+          { score: 5, label: "5 Marks", desc: "Sharp, well-structured two-sentence reflection integrating quantitative and regional trade-offs." }
+        ]
+      }
+    ];
+
+    const scores = { c1: 0, c2: 0, c3: 0, c4: 0 };
+
+    function updateCorridor() {
+      const grid = Number(document.getElementById("gridHeadroom").value);
+      const mode = Number(document.getElementById("transitShare").value);
+      const phase = Number(document.getElementById("phasingFactor").value);
+
+      document.getElementById("gridHeadroomVal").textContent = `${grid} MW`;
+      document.getElementById("transitShareVal").textContent = `${mode}%`;
+      document.getElementById("phasingFactorVal").textContent = phase.toFixed(2);
+
+      const cap = grid * (1 + mode / 100) * phase;
+      const marginal = (1 + mode / 100) * phase;
+      const carbon = Math.max(10, (grid * (1.15 - mode / 140) * (1.1 - 0.2 * phase)) / 10);
+
+      document.getElementById("kpiCap").textContent = `${cap.toFixed(1)} MW-eq`;
+      document.getElementById("kpiMarginal").textContent = marginal.toFixed(2);
+      document.getElementById("kpiCarbon").textContent = carbon.toFixed(1);
+    }
+
+    function updateTotal() {
+      const total = Object.values(scores).reduce((a, b) => a + b, 0);
+      document.getElementById("kpiTotalScore").textContent = `${total} / 20`;
+    }
+
+    function renderRubric() {
+      const container = document.getElementById("criteriaContainer");
+      container.innerHTML = "";
+      CRITERIA.forEach((crit) => {
+        const block = document.createElement("div");
+        block.style.marginBottom = "14px";
+        const heading = document.createElement("h3");
+        heading.textContent = `${crit.title} — Current: ${scores[crit.id]} / 5`;
+        block.appendChild(heading);
+
+        const grid = document.createElement("div");
+        grid.className = "band-grid";
+        crit.bands.forEach((b) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "band-btn" + (scores[crit.id] === b.score ? " selected" : "");
+          btn.innerHTML = `<span class="pts">${b.label}</span><span class="sub">${b.desc}</span>`;
+          btn.addEventListener("click", () => {
+            scores[crit.id] = b.score;
+            renderRubric();
+            updateTotal();
+          });
+          grid.appendChild(btn);
+        });
+        block.appendChild(grid);
+        container.appendChild(block);
+      });
+    }
+
+    function initScenarios() {
+      const tabs = document.getElementById("scenarioTabs");
+      tabs.innerHTML = "";
+      Object.entries(SCENARIOS).forEach(([key, sc], idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = sc.name;
+        if (idx === 0) {
+          btn.classList.add("active");
+          document.getElementById("scenarioDesc").textContent = sc.desc;
+        }
+        btn.addEventListener("click", () => {
+          tabs.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById("scenarioDesc").textContent = sc.desc;
+          document.getElementById("gridHeadroom").value = sc.grid;
+          document.getElementById("transitShare").value = sc.mode;
+          document.getElementById("phasingFactor").value = sc.phase;
+          updateCorridor();
+        });
+        tabs.appendChild(btn);
+      });
+    }
+
+    function gradeWorksheet(applyToRubric = false) {
+      const q1Val = parseFloat(document.getElementById("q1Input").value);
+      const q2Val = document.getElementById("q2Select").value;
+      const q3Val = document.getElementById("q3Text").value.trim();
+
+      const q1Correct = Number.isFinite(q1Val) && Math.abs(q1Val - 125.29) <= 0.6;
+      const q2Correct = q2Val === "diminishing";
+      const sentences = q3Val.split(/[.!?]+/).map((s) => s.trim()).filter(Boolean);
+      const q3Good = sentences.length === 2 && q3Val.length >= 30;
+
+      const fb = document.getElementById("worksheetFeedback");
+      fb.innerHTML = [
+        `Q1: <span class="${q1Correct ? "status-ok" : "status-warn"}">${q1Correct ? "Pass (~125.3)" : "Check (110 × 1.34 × 0.85 = 125.29)"}</span> · `,
+        `Q2: <span class="${q2Correct ? "status-ok" : "status-warn"}">${q2Correct ? "Pass" : "Select diminishing returns"}</span> · `,
+        `Q3: <span class="${q3Good ? "status-ok" : "status-warn"}">${q3Good ? "2-sentence check passed" : "Aim for 2 clear sentences"}</span>`
+      ].join("");
+
+      if (applyToRubric) {
+        scores.c1 = q1Correct ? 5 : (Number.isFinite(q1Val) ? 2 : 0);
+        scores.c2 = q2Correct ? 4 : 2;
+        scores.c3 = (q1Correct && q2Correct) ? 4 : 2;
+        scores.c4 = q3Good ? 5 : (q3Val.length > 0 ? 2 : 0);
+        renderRubric();
+        updateTotal();
+      }
+    }
+
+    ["gridHeadroom", "transitShare", "phasingFactor"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateCorridor);
+    });
+
+    document.getElementById("checkWorksheetBtn").addEventListener("click", () => gradeWorksheet(false));
+    document.getElementById("autoGradeBtn").addEventListener("click", () => gradeWorksheet(true));
+    document.getElementById("printBtn").addEventListener("click", () => window.print());
+
+    document.getElementById("lecturerMode").addEventListener("change", (e) => {
+      document.getElementById("rubricNote").textContent = e.target.checked
+        ? "Lecturer Mode active: select a mark band (0, 1–2, 3–4, or 5) for each of the four equal-weight criteria."
+        : "Student Self-Review view: inspect your selected bands and total out of 20 marks.";
+    });
+
+    document.getElementById("copyScoreBtn").addEventListener("click", async () => {
+      const total = Object.values(scores).reduce((a, b) => a + b, 0);
+      const summary = `Atom Valley Rubric Score: ${total} / 20 (C1: ${scores.c1}/5, C2: ${scores.c2}/5, C3: ${scores.c3}/5, C4: ${scores.c4}/5)`;
+      const toast = document.getElementById("copyToast");
+      try {
+        await navigator.clipboard.writeText(summary);
+        toast.textContent = `Copied: ${summary}`;
+      } catch {
+        toast.textContent = summary;
+      }
+    });
+
+    initScenarios();
+    updateCorridor();
+    renderRubric();
+    updateTotal();
+  </script>
+</body>
+</html>

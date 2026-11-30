@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DHR Chassis &amp; 4-Corner Load Transfer Lab</title>
+  <style>
+    :root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+    header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+    h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+    .wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+    @media(max-width:940px){.wrap{grid-template-columns:1fr}}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+    .card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+    .ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+    input[type=range],textarea{width:100%;accent-color:var(--accent)}
+    textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+    button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+    button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+    canvas{width:100%;height:360px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+    .kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+    .kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+    .kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+    .mono{font-family:ui-monospace,monospace}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>DHR Chassis &amp; 4-Corner Load Transfer Lab</h1>
+      <div class="sub">Static corner weights · Lateral load transfer ΔFz · Roll gradient · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="jsonBtn" type="button">Export JSON</button>
+      <button id="csvBtn" type="button">Export CSV</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <aside>
+      <div class="card">
+        <h2>Setup Presets</h2>
+        <div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+      <div class="card">
+        <h2>Chassis &amp; Lateral Load</h2>
+        <div class="ctrl"><div class="row"><span>Vehicle Mass m</span><span class="mono" id="mOut">1280 kg</span></div><input id="mIn" type="range" min="700" max="2400" step="10" value="1280" /></div>
+        <div class="ctrl"><div class="row"><span>Front Weight Bias</span><span class="mono" id="fbOut">54.0%</span></div><input id="fbIn" type="range" min="40" max="65" step="0.5" value="54" /></div>
+        <div class="ctrl"><div class="row"><span>Track Width t</span><span class="mono" id="tOut">1.56 m</span></div><input id="tIn" type="range" min="1.25" max="1.95" step="0.01" value="1.56" /></div>
+        <div class="ctrl"><div class="row"><span>CG Height h_CG</span><span class="mono" id="hOut">0.50 m</span></div><input id="hIn" type="range" min="0.28" max="0.95" step="0.01" value="0.50" /></div>
+        <div class="ctrl"><div class="row"><span>Lateral Accel a_y</span><span class="mono" id="ayOut">0.65 g</span></div><input id="ayIn" type="range" min="-1.5" max="1.5" step="0.05" value="0.65" /></div>
+        <div class="ctrl"><div class="row"><span>Front Roll Stiffness Share</span><span class="mono" id="rsOut">55%</span></div><input id="rsIn" type="range" min="30" max="75" step="1" value="55" /></div>
+        <div id="statusMsg" class="sub mono">Ready · Positive a_y transfers load to left side</div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card">
+        <canvas id="simCanvas"></canvas>
+        <div class="kpis">
+          <div class="kpi"><small>FL / FR Load</small><strong id="kpiFront">0 / 0 N</strong></div>
+          <div class="kpi"><small>RL / RR Load</small><strong id="kpiRear">0 / 0 N</strong></div>
+          <div class="kpi"><small>Total ΔFz</small><strong id="kpiDfz">0 N</strong></div>
+          <div class="kpi"><small>Est. Roll Angle</small><strong id="kpiRoll">0.0°</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+        <div class="ctrl">
+          <div class="row"><span>Worksheet Observations (load transfer balance, inner-wheel unloading, roll stiffness tuning)</span></div>
+          <textarea id="wsNotes" placeholder="Record corner loads and evaluate how increasing front roll stiffness share affects lateral load distribution..."></textarea>
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Static &amp; Lateral Load Transfer Derivation (/10)</span><span class="mono" id="r1Out">8</span></div>
+          <input id="r1In" type="range" min="0" max="10" step="1" value="8" />
+        </div>
+        <div class="ctrl">
+          <div class="row"><span>Chassis Balance &amp; Stability Evaluation (/10)</span><span class="mono" id="r2Out">9</span></div>
+          <input id="r2In" type="range" min="0" max="10" step="1" value="9" />
+        </div>
+        <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const G = 9.81;
+    const PRESETS = {
+      track: { name: "Track Spec", m: 1240, fb: 55.0, t: 1.62, h: 0.44, ay: 0.95, rs: 58 },
+      street: { name: "Street Setup", m: 1420, fb: 56.0, t: 1.56, h: 0.52, ay: 0.55, rs: 54 },
+      wet: { name: "Wet Grip", m: 1320, fb: 54.0, t: 1.58, h: 0.48, ay: 0.35, rs: 48 },
+      high_cg: { name: "High CG", m: 1850, fb: 52.0, t: 1.60, h: 0.78, ay: 0.60, rs: 52 }
+    };
+    const st = { preset: "track", m: 1240, fb: 55.0, t: 1.62, h: 0.44, ay: 0.95, rs: 58 };
+    const cv = document.getElementById("simCanvas"), ctx = cv.getContext("2d");
+
+    function computeLoads() {
+      const wTotal = st.m * G;
+      const fShare = st.fb / 100;
+      const rShare = 1 - fShare;
+      const dfzTotal = st.m * st.ay * G * st.h / st.t; // positive ay -> left side (x=-1) gains load
+      const fFrac = st.rs / 100;
+      const dfzFront = dfzTotal * fFrac;
+      const dfzRear = dfzTotal * (1 - fFrac);
+
+      const fl = Math.max(0, wTotal * fShare * 0.5 + dfzFront);
+      const fr = Math.max(0, wTotal * fShare * 0.5 - dfzFront);
+      const rl = Math.max(0, wTotal * rShare * 0.5 + dfzRear);
+      const rr = Math.max(0, wTotal * rShare * 0.5 - dfzRear);
+      const rollDeg = Math.abs(st.ay) * st.h * 4.2;
+      return { fl, fr, rl, rr, dfzTotal, rollDeg };
+    }
+
+    function syncAndDraw() {
+      mIn.value = st.m; fbIn.value = st.fb; tIn.value = st.t; hIn.value = st.h; ayIn.value = st.ay; rsIn.value = st.rs;
+      mOut.textContent = `${st.m} kg`;
+      fbOut.textContent = `${st.fb.toFixed(1)}%`;
+      tOut.textContent = `${st.t.toFixed(2)} m`;
+      hOut.textContent = `${st.h.toFixed(2)} m`;
+      ayOut.textContent = `${st.ay >= 0 ? "+" : ""}${st.ay.toFixed(2)} g`;
+      rsOut.textContent = `${st.rs}%`;
+
+      const ld = computeLoads();
+      kpiFront.textContent = `${Math.round(ld.fl)} / ${Math.round(ld.fr)} N`;
+      kpiRear.textContent = `${Math.round(ld.rl)} / ${Math.round(ld.rr)} N`;
+      kpiDfz.textContent = `${ld.dfzTotal >= 0 ? "+" : ""}${Math.round(ld.dfzTotal)} N`;
+      kpiRoll.textContent = `${ld.rollDeg.toFixed(1)}°`;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+      cv.width = Math.max(240, Math.floor(r.width * dpr));
+      cv.height = Math.max(220, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = r.width, h = r.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const bx = w * 0.28, by = h * 0.16, bw = w * 0.44, bh = h * 0.68;
+      ctx.strokeStyle = "#334155"; ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      const corners = [
+        { label: "FL", x: bx, y: by, val: ld.fl },
+        { label: "FR", x: bx + bw, y: by, val: ld.fr },
+        { label: "RL", x: bx, y: by + bh, val: ld.rl },
+        { label: "RR", x: bx + bw, y: by + bh, val: ld.rr }
+      ];
+      const maxLoad = Math.max(6000, ld.fl, ld.fr, ld.rl, ld.rr);
+
+      corners.forEach((c) => {
+        const rad = 10 + (c.val / maxLoad) * 26;
+        ctx.fillStyle = c.val < 900 ? "rgba(245,158,11,0.75)" : "rgba(56,189,248,0.75)";
+        ctx.beginPath(); ctx.arc(c.x, c.y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e6edf7"; ctx.font = "12px monospace";
+        ctx.fillText(`${c.label}: ${Math.round(c.val)}N`, c.x - 36, c.y - rad - 6);
+      });
+
+      // Lateral acceleration arrow
+      if (Math.abs(st.ay) > 0.02) {
+        const dir = st.ay > 0 ? -1 : 1;
+        const ax0 = w * 0.5, ay0 = h * 0.5, ax1 = ax0 + dir * Math.min(110, Math.abs(st.ay) * 75);
+        ctx.strokeStyle = "#34d399"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(ax1, ay0); ctx.stroke();
+        ctx.fillStyle = "#34d399"; ctx.font = "12px monospace";
+        ctx.fillText(`a_y = ${st.ay.toFixed(2)}g`, ax0 - 38, ay0 + 20);
+      }
+    }
+
+    function initPresets() {
+      presetBar.innerHTML = "";
+      Object.entries(PRESETS).forEach(([k, p]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = p.name;
+        if (st.preset === k) b.classList.add("active");
+        b.addEventListener("click", () => { st.preset = k; Object.assign(st, p); initPresets(); syncAndDraw(); });
+        presetBar.appendChild(b);
+      });
+    }
+
+    [["m",1280,true],["fb",54,false],["t",1.56,false],["h",0.5,false],["ay",0.65,false],["rs",55,true]].forEach(([k,,isInt]) => {
+      document.getElementById(k + "In").addEventListener("input", (e) => {
+        st[k] = isInt ? parseInt(e.target.value, 10) : Number(e.target.value);
+        syncAndDraw();
+      });
+    });
+
+    function updRubric() {
+      const a = Number(r1In.value), b = Number(r2In.value);
+      r1Out.textContent = a; r2Out.textContent = b;
+      rTot.textContent = `Rubric Score: ${a + b} / 20`;
+    }
+    r1In.addEventListener("input", updRubric); r2In.addEventListener("input", updRubric);
+
+    async function clip(txt, lbl) {
+      try { await navigator.clipboard.writeText(txt); statusMsg.textContent = `Copied ${lbl}.`; }
+      catch { statusMsg.textContent = `${lbl} ready (${txt.length} chars).`; }
+    }
+    jsonBtn.addEventListener("click", () => clip(JSON.stringify({ state: st, loads: computeLoads(), notes: wsNotes.value }, null, 2), "JSON"));
+    csvBtn.addEventListener("click", () => {
+      const ld = computeLoads();
+      clip(`mass_kg,fb_pct,ay_g,fl_n,fr_n,rl_n,rr_n,roll_deg
+${st.m},${st.fb},${st.ay},${ld.fl.toFixed(1)},${ld.fr.toFixed(1)},${ld.rl.toFixed(1)},${ld.rr.toFixed(1)},${ld.rollDeg.toFixed(2)}`, "CSV");
+    });
+    resetBtn.addEventListener("click", () => { Object.assign(st, PRESETS[st.preset] || PRESETS.track); syncAndDraw(); });
+    window.addEventListener("resize", syncAndDraw);
+
+    initPresets(); syncAndDraw(); updRubric();
+  </script>
+</body>
+</html>
