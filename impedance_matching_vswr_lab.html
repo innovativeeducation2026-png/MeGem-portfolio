@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Transmission Line Reflection &amp; VSWR Lab</title>
+<style>
+:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+input[type=range],textarea{width:100%;accent-color:var(--accent)}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+.mono{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Transmission Line Reflection &amp; VSWR Lab</h1>
+    <div class="sub">Reflection coefficient Γ, VSWR &amp; return loss · Standing wave voltage profile · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button id="jsonBtn" type="button">Export JSON</button>
+    <button id="csvBtn" type="button">Export CSV</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="card"><h2>Impedance Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+    <div class="card">
+      <h2>Line &amp; Load Parameters</h2>
+      <div class="ctrl"><div class="row"><span>Characteristic Z_0</span><span class="mono" id="z0Out">50 Ω</span></div><input id="z0In" type="range" min="25" max="150" step="5" value="50" /></div>
+      <div class="ctrl"><div class="row"><span>Load Resistance R_L</span><span class="mono" id="rlOut">150 Ω</span></div><input id="rlIn" type="range" min="0" max="500" step="5" value="150" /></div>
+      <div class="ctrl"><div class="row"><span>Line Length L/λ</span><span class="mono" id="lenOut">1.50 λ</span></div><input id="lenIn" type="range" min="0.5" max="3.0" step="0.1" value="1.5" /></div>
+      <div class="ctrl"><div class="row"><span>Forward Wave V_0+</span><span class="mono" id="v0Out">10.0 V</span></div><input id="v0In" type="range" min="1" max="50" step="0.5" value="10" /></div>
+      <div id="statusMsg" class="sub mono">Ready · Cyan = |V(z)| standing envelope, Amber = V_max / V_min bounds</div>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <canvas id="vswrCanvas"></canvas>
+      <div class="kpis">
+        <div class="kpi"><small>Reflection |Γ|</small><strong id="kpiGamma">0.500</strong></div>
+        <div class="kpi"><small>VSWR</small><strong id="kpiVswr">3.00 : 1</strong></div>
+        <div class="kpi"><small>Return Loss</small><strong id="kpiRl">6.02 dB</strong></div>
+        <div class="kpi"><small>Reflected Power</small><strong id="kpiRefP">25.0 %</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+      <div class="ctrl"><div class="row"><span>Worksheet Observations (VSWR vs |Γ|, V_max/V_min ratio, load mismatch effects)</span></div><textarea id="wsNotes" placeholder="Verify VSWR = (1+|Γ|)/(1-|Γ|) and note how R_L = Z_0 collapses standing wave ripple..."></textarea></div>
+      <div class="ctrl"><div class="row"><span>Mismatch Physics &amp; Standing Waves (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>VSWR/Return Loss Math &amp; Telemetry (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
+      <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+    </div>
+  </main>
+</div>
+<script>
+const PRESETS={m150:{name:"150Ω Load",z0:50,rl:150,len:1.5,v0:10},match:{name:"Matched 50Ω",z0:50,rl:50,len:1.5,v0:10},shortC:{name:"Short 0Ω",z0:50,rl:0,len:1.5,v0:10},feed75:{name:"75Ω Feed",z0:50,rl:75,len:1.5,v0:10}};
+const st={preset:"m150",z0:50,rl:150,len:1.5,v0:10};
+const cv=document.getElementById("vswrCanvas"),ctx=cv.getContext("2d");
+function calcLine(){const z0=Math.max(1,st.z0),rl=Math.max(0,st.rl),gamma=(rl-z0)/(rl+z0),magG=Math.abs(gamma);const vswr=magG>=0.999?999:(1+magG)/(1-magG),rlDb=magG<=1e-6?99.9:-20*Math.log10(magG),refPct=magG*magG*100;const vMax=st.v0*(1+magG),vMin=st.v0*(1-magG),pts=[];for(let i=0;i<=140;i++){const d=(i/140)*st.len,ang=4*Math.PI*d+(gamma<0?Math.PI:0),vEnv=st.v0*Math.sqrt(1+magG*magG+2*magG*Math.cos(ang));pts.push({d,vEnv});}return{gamma,magG,vswr,rlDb,refPct,vMax,vMin,pts};}
+function syncAndDraw(){z0In.value=st.z0;rlIn.value=st.rl;lenIn.value=st.len;v0In.value=st.v0;z0Out.textContent=`${st.z0} Ω`;rlOut.textContent=`${st.rl} Ω`;lenOut.textContent=`${st.len.toFixed(2)} λ`;v0Out.textContent=`${st.v0.toFixed(1)} V`;const m=calcLine();kpiGamma.textContent=m.magG.toFixed(3);kpiVswr.textContent=m.vswr>900?"∞ : 1":`${m.vswr.toFixed(2)} : 1`;kpiRl.textContent=m.rlDb>90?"∞ dB":`${m.rlDb.toFixed(2)} dB`;kpiRefP.textContent=`${m.refPct.toFixed(1)} %`;const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:46,r:18,t:18,b:28},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,maxScale=Math.max(st.v0*2.1,m.vMax*1.12,1);const xPx=d=>pad.l+(d/st.len)*pw,yPx=v=>pad.t+ph-(v/maxScale)*ph;ctx.strokeStyle="#263349";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,pad.t+ph);ctx.lineTo(pad.l+pw,pad.t+ph);ctx.stroke();const drawBound=(val,col)=>{const y=yPx(val);ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+pw,y);ctx.stroke();ctx.restore();};drawBound(m.vMax,"#f59e0b");drawBound(m.vMin,"#34d399");ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.3;ctx.beginPath();m.pts.forEach((pt,i)=>{const px=xPx(pt.d),py=yPx(pt.vEnv);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});ctx.stroke();ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText("Load (d=0)",pad.l,h-8);ctx.fillText(`Generator (d=${st.len.toFixed(1)}λ)`,pad.l+pw-132,h-8);}
+function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
+["z0","rl","len","v0"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent=`Rubric Score: ${a+b} / 20`;}
+r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
+async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent=`Copied ${l}.`;}catch{statusMsg.textContent=`${l} ready (${t.length} chars).`;}}
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:calcLine(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const m=calcLine();clip("dist_lambda,v_envelope_v
+"+m.pts.filter((_,i)=>i%4===0).map(d=>`${d.d.toFixed(4)},${d.vEnv.toFixed(4)}`).join("
+"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.m150);syncAndDraw();});
+window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
+</script>
+</body>
+</html>
