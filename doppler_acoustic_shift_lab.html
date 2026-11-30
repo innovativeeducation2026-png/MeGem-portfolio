@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Acoustic Doppler Shift &amp; Wavefront Lab</title>
+<style>
+:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+input[type=range],textarea{width:100%;accent-color:var(--accent)}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+.mono{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Acoustic Doppler Shift &amp; Wavefront Lab</h1>
+    <div class="sub">Moving source &amp; observer pitch shifts · Wavefront bunching &amp; Mach ratio · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button id="jsonBtn" type="button">Export JSON</button>
+    <button id="csvBtn" type="button">Export CSV</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="card"><h2>Doppler Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+    <div class="card">
+      <h2>Source, Observer &amp; Medium</h2>
+      <div class="ctrl"><div class="row"><span>Source Frequency f_0</span><span class="mono" id="f0Out">440 Hz</span></div><input id="f0In" type="range" min="100" max="2000" step="10" value="440" /></div>
+      <div class="ctrl"><div class="row"><span>Source Speed v_s</span><span class="mono" id="vsOut">35 m/s</span></div><input id="vsIn" type="range" min="0" max="260" step="5" value="35" /></div>
+      <div class="ctrl"><div class="row"><span>Observer Speed v_o</span><span class="mono" id="voOut">10 m/s</span></div><input id="voIn" type="range" min="0" max="150" step="5" value="10" /></div>
+      <div class="ctrl"><div class="row"><span>Wave Speed c</span><span class="mono" id="cOut">343 m/s</span></div><input id="cIn" type="range" min="250" max="400" step="1" value="343" /></div>
+      <div class="ctrl"><div class="row"><span>Relative Motion</span><span class="mono" id="dirOut">Approaching</span></div>
+        <select id="dirIn" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:0.82rem">
+          <option value="app">Closing (Source &amp; Observer Toward)</option>
+          <option value="rec">Receding (Moving Apart)</option>
+        </select>
+      </div>
+      <div id="statusMsg" class="sub mono">Ready · Cyan = wavefront circles, Amber = source path, Emerald = observer</div>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <canvas id="dopCanvas"></canvas>
+      <div class="kpis">
+        <div class="kpi"><small>Observed Freq f'</small><strong id="kpiFp">499.9 Hz</strong></div>
+        <div class="kpi"><small>Frequency Shift Δf</small><strong id="kpiDf">+59.9 Hz</strong></div>
+        <div class="kpi"><small>Source Mach v_s/c</small><strong id="kpiMa">0.102</strong></div>
+        <div class="kpi"><small>Shifted Wavelength λ'</small><strong id="kpiLam">0.686 m</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+      <div class="ctrl"><div class="row"><span>Worksheet Observations (numerator vs denominator velocity terms, wavefront crowding)</span></div><textarea id="wsNotes" placeholder="Contrast observer motion (c ± v_o) against source motion (c ∓ v_s) as v_s approaches c..."></textarea></div>
+      <div class="ctrl"><div class="row"><span>Doppler Kinematics &amp; Wavefronts (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>Shift Calculations &amp; Telemetry Check (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
+      <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+    </div>
+  </main>
+</div>
+<script>
+const PRESETS={app:{name:"Closing",f0:440,vs:35,vo:10,c:343,dir:"app"},rec:{name:"Receding",f0:440,vs:35,vo:10,c:343,dir:"rec"},fast:{name:"High v_s",f0:600,vs:170,vo:0,c:343,dir:"app"},obs:{name:"Moving Obs",f0:500,vs:0,vo:45,c:343,dir:"app"}};
+const st={preset:"app",f0:440,vs:35,vo:10,c:343,dir:"app"};
+const cv=document.getElementById("dopCanvas"),ctx=cv.getContext("2d");
+function calcDop(){const c=Math.max(50,st.c),vs=Math.min(c*0.92,Math.max(0,st.vs)),vo=Math.max(0,st.vo);const num=st.dir==="app"?(c+vo):Math.max(1,c-vo),den=st.dir==="app"?Math.max(1,c-vs):(c+vs);const fp=st.f0*(num/den),df=fp-st.f0,ma=vs/c,lam=c/Math.max(1,fp);return{fp,df,ma,lam,vs,vo,c};}
+function syncAndDraw(){f0In.value=st.f0;vsIn.value=st.vs;voIn.value=st.vo;cIn.value=st.c;dirIn.value=st.dir;f0Out.textContent=`${st.f0} Hz`;vsOut.textContent=`${st.vs} m/s`;voOut.textContent=`${st.vo} m/s`;cOut.textContent=`${st.c} m/s`;dirOut.textContent=st.dir==="app"?"Approaching":"Receding";const m=calcDop();kpiFp.textContent=`${m.fp.toFixed(1)} Hz`;kpiDf.textContent=`${m.df>=0?"+":""}${m.df.toFixed(1)} Hz`;kpiMa.textContent=m.ma.toFixed(3);kpiLam.textContent=`${m.lam.toFixed(3)} m`;const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const cy=h*0.52,srcX=st.dir==="app"?w*0.36:w*0.64,obsX=st.dir==="app"?w*0.74:w*0.26,stepPx=Math.max(10,Math.min(44,(st.c/st.f0)*125)),shiftPx=(st.dir==="app"?1:-1)*m.ma*stepPx;ctx.strokeStyle="#263349";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(16,cy);ctx.lineTo(w-16,cy);ctx.stroke();for(let k=1;k<=7;k++){const rad=k*stepPx,cx=srcX+k*shiftPx;if(rad<Math.min(w,h)*0.75){ctx.strokeStyle=k===7?"#f59e0b":"#38bdf8";ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,rad,0,Math.PI*2);ctx.stroke();}}ctx.fillStyle="#f59e0b";ctx.beginPath();ctx.arc(srcX,cy,6,0,Math.PI*2);ctx.fill();ctx.fillStyle="#34d399";ctx.beginPath();ctx.arc(obsX,cy,6,0,Math.PI*2);ctx.fill();ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText("Source",srcX-20,cy+20);ctx.fillText("Observer",obsX-26,cy+20);}
+function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
+dirIn.addEventListener("change",e=>{st.dir=e.target.value;syncAndDraw();});
+["f0","vs","vo","c"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent=`Rubric Score: ${a+b} / 20`;}
+r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
+async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent=`Copied ${l}.`;}catch{statusMsg.textContent=`${l} ready (${t.length} chars).`;}}
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:calcDop(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const rows=["speed_ms,closing_hz,receding_hz"];for(let v=0;v<=150;v+=15){const fApp=st.f0*((st.c+st.vo)/Math.max(1,st.c-v)),fRec=st.f0*(Math.max(1,st.c-st.vo)/(st.c+v));rows.push(`${v},${fApp.toFixed(2)},${fRec.toFixed(2)}`);}clip(rows.join("
+"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.app);syncAndDraw();});
+window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
+</script>
+</body>
+</html>
