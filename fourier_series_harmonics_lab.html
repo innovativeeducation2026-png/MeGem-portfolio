@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fourier Series Harmonics &amp; Gibbs Lab</title>
+<style>
+:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+input[type=range],textarea{width:100%;accent-color:var(--accent)}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+.mono{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Fourier Series Harmonics &amp; Gibbs Lab</h1>
+    <div class="sub">Truncated Fourier synthesis (square, sawtooth, triangle) · Harmonic roll-off, period T_0 &amp; Gibbs overshoot · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button id="jsonBtn" type="button">Export JSON</button>
+    <button id="csvBtn" type="button">Export CSV</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="card"><h2>Waveform Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+    <div class="card">
+      <h2>Synthesis Parameters</h2>
+      <div class="ctrl"><div class="row"><span>Target Wave</span><span class="mono" id="waveOut">Square</span></div>
+        <select id="waveIn" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:0.82rem">
+          <option value="sq">Square (Odd Harmonics)</option>
+          <option value="saw">Sawtooth (All Harmonics)</option>
+          <option value="tri">Triangle (1/k^2 Roll-Off)</option>
+        </select>
+      </div>
+      <div class="ctrl"><div class="row"><span>Harmonic Count N</span><span class="mono" id="nOut">9</span></div><input id="nIn" type="range" min="1" max="35" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>Fundamental f_0</span><span class="mono" id="f0Out">250 Hz</span></div><input id="f0In" type="range" min="50" max="2000" step="25" value="250" /></div>
+      <div class="ctrl"><div class="row"><span>Peak Amplitude A</span><span class="mono" id="ampOut">1.00 V</span></div><input id="ampIn" type="range" min="0.2" max="5.0" step="0.1" value="1.0" /></div>
+      <div id="statusMsg" class="sub mono">Ready · Cyan = synthesized wave, Amber = harmonic spectrum bars</div>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <canvas id="fftCanvas"></canvas>
+      <div class="kpis">
+        <div class="kpi"><small>Fundamental Period</small><strong id="kpiPer">4.00 ms</strong></div>
+        <div class="kpi"><small>Peak Magnitude</small><strong id="kpiPk">1.18 V</strong></div>
+        <div class="kpi"><small>RMS Residual</small><strong id="kpiRms">0.00 V</strong></div>
+        <div class="kpi"><small>Active Terms</small><strong id="kpiTerms">5</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+      <div class="ctrl"><div class="row"><span>Worksheet Observations (1/k vs 1/k^2 decay, Gibbs ~9% ringing, period T_0 = 1/f_0)</span></div><textarea id="wsNotes" placeholder="Compare square wave 1/k harmonics against triangle 1/k^2 convergence and note edge ringing..."></textarea></div>
+      <div class="ctrl"><div class="row"><span>Harmonic Decomposition &amp; Gibbs (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>Spectral Decay &amp; Telemetry (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
+      <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+    </div>
+  </main>
+</div>
+<script>
+const PRESETS={sq9:{name:"Square N=9",wave:"sq",n:9,f0:250,amp:1.0},saw15:{name:"Saw N=15",wave:"saw",n:15,f0:200,amp:1.0},tri7:{name:"Tri N=7",wave:"tri",n:7,f0:400,amp:1.0},gibbs:{name:"Gibbs N=25",wave:"sq",n:25,f0:250,amp:1.0}};
+const st={preset:"sq9",wave:"sq",n:9,f0:250,amp:1.0};
+const cv=document.getElementById("fftCanvas"),ctx=cv.getContext("2d");
+function harmonics(){const list=[];for(let k=1;k<=st.n;k++){if(st.wave==="sq"&&k%2===0)continue;if(st.wave==="tri"&&k%2===0)continue;let coeff=0;if(st.wave==="sq")coeff=(4/Math.PI)*(1/k);else if(st.wave==="saw")coeff=(2/Math.PI)*(1/k)*((k%2===0)?-1:1);else coeff=(8/(Math.PI*Math.PI))*(1/(k*k))*(((k-1)/2)%2===0?1:-1);list.push({k,amp:Math.abs(coeff)*st.amp,coeff:coeff*st.amp});}return list;}
+function idealVal(phase){const p=((phase%(2*Math.PI))+(2*Math.PI))%(2*Math.PI);if(st.wave==="sq")return(p<Math.PI?1:-1)*st.amp;if(st.wave==="saw")return((p/(2*Math.PI))*2-1)*st.amp;const norm=p/(2*Math.PI);return(norm<0.5?4*norm-1:3-4*norm)*st.amp;}
+function evalSeries(){const terms=harmonics(),periodMs=(1000/Math.max(1,st.f0)),pts=[];let pk=0,sqErr=0;for(let i=0;i<=200;i++){const u=i/200,th=u*4*Math.PI;let val=0;for(const t of terms){val+=st.wave==="tri"?t.coeff*Math.cos(t.k*th):t.coeff*Math.sin(t.k*th);}const absV=Math.abs(val);if(absV>pk)pk=absV;const diff=val-idealVal(th);sqErr+=diff*diff;pts.push({u,val});}const rmsErr=Math.sqrt(sqErr/201);return{terms,periodMs,pk,rmsErr,pts};}
+function syncAndDraw(){waveIn.value=st.wave;nIn.value=st.n;f0In.value=st.f0;ampIn.value=st.amp;waveOut.textContent=st.wave==="sq"?"Square":st.wave==="saw"?"Sawtooth":"Triangle";nOut.textContent=String(st.n);f0Out.textContent=`${st.f0} Hz`;ampOut.textContent=`${st.amp.toFixed(2)} V`;const m=evalSeries();kpiPer.textContent=`${m.periodMs.toFixed(2)} ms`;kpiPk.textContent=`${m.pk.toFixed(2)} V`;kpiRms.textContent=`${m.rmsErr.toFixed(3)} V`;kpiTerms.textContent=String(m.terms.length);const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:42,r:18,t:16,b:26},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,topH=ph*0.64,botY=pad.t+topH+14,botH=ph*0.30,yMax=Math.max(st.amp*1.35,m.pk*1.12,0.5);const cy=pad.t+topH*0.5,xPx=u=>pad.l+u*pw,yPx=v=>cy-(v/yMax)*(topH*0.46);ctx.strokeStyle="#263349";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,cy);ctx.lineTo(pad.l+pw,cy);ctx.stroke();ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.2;ctx.beginPath();m.pts.forEach((pt,i)=>{const x=xPx(pt.u),y=yPx(pt.val);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();const maxBar=Math.max(0.05,m.terms.reduce((a,b)=>Math.max(a,b.amp),0));m.terms.forEach(t=>{const bx=pad.l+((t.k-1)/Math.max(1,st.n))*pw,bw=Math.max(3,(pw/Math.max(1,st.n))*0.65),bh=(t.amp/maxBar)*botH;ctx.fillStyle="#f59e0b";ctx.fillRect(bx,botY+botH-bh,bw,bh);});ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText("2 Cycles (Time Domain)",pad.l,h-8);ctx.fillText("Harmonic Amplitudes (k)",pad.l+pw-165,h-8);}
+function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
+waveIn.addEventListener("change",e=>{st.wave=e.target.value;syncAndDraw();});
+["n","f0","amp"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent=`Rubric Score: ${a+b} / 20`;}
+r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
+async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent=`Copied ${l}.`;}catch{statusMsg.textContent=`${l} ready (${t.length} chars).`;}}
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:evalSeries(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const m=evalSeries();clip("norm_time,synth_v
+"+m.pts.filter((_,i)=>i%4===0).map(d=>`${d.u.toFixed(4)},${d.val.toFixed(4)}`).join("
+"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.sq9);syncAndDraw();});
+window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
+</script>
+</body>
+</html>

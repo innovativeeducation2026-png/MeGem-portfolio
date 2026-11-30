@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Closed-Loop PID Step Response Lab</title>
+<style>
+:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+input[type=range],textarea{width:100%;accent-color:var(--accent)}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+.mono{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Closed-Loop PID Step Response Lab</h1>
+    <div class="sub">Proportional, integral &amp; derivative tuning · Overshoot, rise/settling time &amp; steady-state error · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button id="jsonBtn" type="button">Export JSON</button>
+    <button id="csvBtn" type="button">Export CSV</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="card"><h2>PID Tuning Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+    <div class="card">
+      <h2>Controller &amp; Step Gains</h2>
+      <div class="ctrl"><div class="row"><span>Proportional K_p</span><span class="mono" id="kpOut">2.20</span></div><input id="kpIn" type="range" min="0.2" max="10" step="0.1" value="2.2" /></div>
+      <div class="ctrl"><div class="row"><span>Integral K_i</span><span class="mono" id="kiOut">1.40</span></div><input id="kiIn" type="range" min="0" max="8" step="0.1" value="1.4" /></div>
+      <div class="ctrl"><div class="row"><span>Derivative K_d</span><span class="mono" id="kdOut">0.55</span></div><input id="kdIn" type="range" min="0" max="4" step="0.05" value="0.55" /></div>
+      <div class="ctrl"><div class="row"><span>Step Setpoint r</span><span class="mono" id="spOut">1.00</span></div><input id="spIn" type="range" min="0.5" max="5" step="0.25" value="1.0" /></div>
+      <div id="statusMsg" class="sub mono">Ready · Cyan = y(t) output, Amber = setpoint r(t), Emerald = u(t) effort</div>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <canvas id="pidCanvas"></canvas>
+      <div class="kpis">
+        <div class="kpi"><small>Peak Overshoot</small><strong id="kpiOs">0.0 %</strong></div>
+        <div class="kpi"><small>Rise Time (10-90%)</small><strong id="kpiTr">0.00 s</strong></div>
+        <div class="kpi"><small>Settling (±2%)</small><strong id="kpiTs">0.00 s</strong></div>
+        <div class="kpi"><small>Final Value y_ss</small><strong id="kpiYss">0.00</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+      <div class="ctrl"><div class="row"><span>Worksheet Observations (K_p speed vs overshoot, K_i steady-state offset, K_d damping)</span></div><textarea id="wsNotes" placeholder="Observe how increasing K_i eliminates steady-state error while K_d dampens oscillations..."></textarea></div>
+      <div class="ctrl"><div class="row"><span>Closed-Loop Stability &amp; Tuning (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>Transient Metrics &amp; Telemetry (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
+      <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+    </div>
+  </main>
+</div>
+<script>
+const PRESETS={bal:{name:"Balanced",kp:2.2,ki:1.4,kd:0.55,sp:1.0},ring:{name:"Underdamped",kp:6.5,ki:2.5,kd:0.15,sp:1.0},damp:{name:"Overdamped",kp:1.2,ki:0.4,kd:1.8,sp:1.0},agg:{name:"High-I",kp:3.4,ki:4.2,kd:0.65,sp:1.5}};
+const st={preset:"bal",kp:2.2,ki:1.4,kd:0.55,sp:1.0};
+const cv=document.getElementById("pidCanvas"),ctx=cv.getContext("2d");
+function simPid(){const dt=0.01,steps=800,pts=[];let y=0,v=0,integ=0,prevErr=st.sp,yMax=0,t10=null,t90=null,tSet=0;const target10=0.1*st.sp,target90=0.9*st.sp;for(let i=0;i<=steps;i++){const t=i*dt,err=st.sp-y;integ=Math.max(-25,Math.min(25,integ+err*dt));const deriv=(err-prevErr)/dt;prevErr=err;const u=Math.max(-40,Math.min(40,st.kp*err+st.ki*integ+st.kd*deriv));const acc=u-1.8*v-1.0*y;v+=acc*dt;y+=v*dt;if(y>yMax)yMax=y;if(t10===null&&y>=target10)t10=t;if(t90===null&&y>=target90)t90=t;if(Math.abs(err)>0.02*Math.max(0.05,Math.abs(st.sp)))tSet=t;if(i%4===0)pts.push({t,y,u});}const osPct=st.sp!==0?Math.max(0,((yMax-st.sp)/Math.abs(st.sp))*100):0,tr=(t10!==null&&t90!==null)?Math.max(0,t90-t10):0;return{pts,osPct,tr,tSet,yFinal:y};}
+function syncAndDraw(){kpIn.value=st.kp;kiIn.value=st.ki;kdIn.value=st.kd;spIn.value=st.sp;kpOut.textContent=st.kp.toFixed(2);kiOut.textContent=st.ki.toFixed(2);kdOut.textContent=st.kd.toFixed(2);spOut.textContent=st.sp.toFixed(2);const m=simPid();kpiOs.textContent=`${m.osPct.toFixed(1)} %`;kpiTr.textContent=`${m.tr.toFixed(2)} s`;kpiTs.textContent=`${m.tSet.toFixed(2)} s`;kpiYss.textContent=m.yFinal.toFixed(3);const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:46,r:18,t:18,b:28},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,maxY=Math.max(st.sp*1.6,m.yFinal*1.2,1.5),minY=-0.25*maxY;const xPx=t=>pad.l+(t/8.0)*pw,yPx=val=>pad.t+ph-((val-minY)/(maxY-minY))*ph;ctx.strokeStyle="#263349";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,yPx(0));ctx.lineTo(pad.l+pw,yPx(0));ctx.stroke();ctx.save();ctx.setLineDash([5,4]);ctx.strokeStyle="#f59e0b";ctx.beginPath();ctx.moveTo(pad.l,yPx(st.sp));ctx.lineTo(pad.l+pw,yPx(st.sp));ctx.stroke();ctx.restore();ctx.strokeStyle="#34d399";ctx.lineWidth=1.2;ctx.beginPath();m.pts.forEach((pt,i)=>{const x=xPx(pt.t),y=yPx(Math.max(minY,Math.min(maxY,pt.u*0.15)));if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.3;ctx.beginPath();m.pts.forEach((pt,i)=>{const x=xPx(pt.t),y=yPx(pt.y);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText("t = 0 s",pad.l,h-8);ctx.fillText("t = 8.0 s",pad.l+pw-62,h-8);}
+function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
+["kp","ki","kd","sp"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent=`Rubric Score: ${a+b} / 20`;}
+r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
+async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent=`Copied ${l}.`;}catch{statusMsg.textContent=`${l} ready (${t.length} chars).`;}}
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:simPid(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const m=simPid();clip("time_s,output_y,control_u
+"+m.pts.map(d=>`${d.t.toFixed(3)},${d.y.toFixed(4)},${d.u.toFixed(4)}`).join("
+"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.bal);syncAndDraw();});
+window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
+</script>
+</body>
+</html>

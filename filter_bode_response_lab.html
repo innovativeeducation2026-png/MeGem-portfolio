@@ -3,14 +3,35 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Filter Transfer &amp; Bode Response Lab</title>
-<style>:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}@media(max-width:940px){.wrap{grid-template-columns:1fr}}.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}input[type=range],textarea{width:100%;accent-color:var(--accent)}textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}.mono{font-family:ui-monospace,monospace}</style>
+<title>Filter Bode Magnitude &amp; Phase Lab</title>
+<style>
+:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+input[type=range],textarea{width:100%;accent-color:var(--accent)}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+.mono{font-family:ui-monospace,monospace}
+</style>
 </head>
 <body>
 <header>
   <div>
-    <h1>Filter Transfer &amp; Bode Response Lab</h1>
-    <div class="sub">Low-pass, high-pass &amp; resonant band-pass Bode plots · dB gain, phase &amp; quality factor · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+    <h1>Filter Bode Magnitude &amp; Phase Lab</h1>
+    <div class="sub">2nd-order LP/HP/BP transfer functions · dB roll-off, Q-factor &amp; phase angle · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button id="jsonBtn" type="button">Export JSON</button>
@@ -22,55 +43,57 @@
   <aside>
     <div class="card"><h2>Filter Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
     <div class="card">
-      <h2>Topology &amp; Frequency Controls</h2>
-      <div class="ctrl"><div class="row"><span>Topology</span><span class="mono" id="topoOut">Low-Pass (1st)</span></div>
+      <h2>Transfer Function Controls</h2>
+      <div class="ctrl"><div class="row"><span>Topology</span><span class="mono" id="topoOut">Low-Pass</span></div>
         <select id="topoIn" style="width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px;font-size:0.82rem">
-          <option value="lp1">First-Order Low-Pass</option>
-          <option value="hp1">First-Order High-Pass</option>
-          <option value="bp2">Second-Order Band-Pass</option>
+          <option value="lp">2nd-Order Low-Pass</option>
+          <option value="hp">2nd-Order High-Pass</option>
+          <option value="bp">2nd-Order Band-Pass</option>
         </select>
       </div>
-      <div class="ctrl"><div class="row"><span>Cutoff / Center Freq f_c</span><span class="mono" id="fcOut">1000 Hz</span></div><input id="fcIn" type="range" min="50" max="20000" step="25" value="1000" /></div>
-      <div class="ctrl"><div class="row"><span>Quality Factor Q (2nd-Order)</span><span class="mono" id="qOut">1.20</span></div><input id="qIn" type="range" min="0.5" max="10" step="0.1" value="1.2" /></div>
-      <div class="ctrl"><div class="row"><span>Probe Frequency f_p</span><span class="mono" id="fpOut">2500 Hz</span></div><input id="fpIn" type="range" min="20" max="50000" step="20" value="2500" /></div>
-      <div id="statusMsg" class="sub mono">Ready · Cyan = |H(f)| dB, Amber = Phase deg, Emerald = probe marker</div>
+      <div class="ctrl"><div class="row"><span>Center / Cutoff f_0</span><span class="mono" id="f0Out">1000 Hz</span></div><input id="f0In" type="range" min="50" max="20000" step="50" value="1000" /></div>
+      <div class="ctrl"><div class="row"><span>Quality Factor Q</span><span class="mono" id="qOut">0.71</span></div><input id="qIn" type="range" min="0.2" max="10" step="0.05" value="0.7" /></div>
+      <div class="ctrl"><div class="row"><span>Probe Frequency f</span><span class="mono" id="fpOut">1000 Hz</span></div><input id="fpIn" type="range" min="10" max="100000" step="10" value="1000" /></div>
+      <div id="statusMsg" class="sub mono">Ready · Cyan = |H(jf)| in dB, Amber = phase (deg), Emerald = probe marker</div>
     </div>
   </aside>
   <main>
     <div class="card">
       <canvas id="bodeCanvas"></canvas>
       <div class="kpis">
-        <div class="kpi"><small>Probe Gain |H(f_p)|</small><strong id="kpiDb">0.0 dB</strong></div>
-        <div class="kpi"><small>Probe Phase ∠H(f_p)</small><strong id="kpiPh">0.0°</strong></div>
-        <div class="kpi"><small>Cutoff / Center f_c</small><strong id="kpiFc">1000 Hz</strong></div>
-        <div class="kpi"><small>Roll-Off Slope</small><strong id="kpiSlope">-20 dB/dec</strong></div>
+        <div class="kpi"><small>Probe Gain</small><strong id="kpiMag">-3.01 dB</strong></div>
+        <div class="kpi"><small>Probe Phase</small><strong id="kpiPh">-90.0 deg</strong></div>
+        <div class="kpi"><small>Peak Gain</small><strong id="kpiPk">+0.00 dB</strong></div>
+        <div class="kpi"><small>Cutoff f_0</small><strong id="kpiF0">1000 Hz</strong></div>
       </div>
     </div>
     <div class="card">
       <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
-      <div class="ctrl"><div class="row"><span>Worksheet Observations (-3 dB point, ±20 dB/dec asymptote, resonance peak Q)</span></div><textarea id="wsNotes" placeholder="Compare simulated dB gain and phase at f_c against theoretical -3 dB and -45°/-90° values..."></textarea></div>
-      <div class="ctrl"><div class="row"><span>Transfer Function &amp; Asymptote Analysis (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
-      <div class="ctrl"><div class="row"><span>Frequency Sweep &amp; Telemetry Check (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
+      <div class="ctrl"><div class="row"><span>Worksheet Observations (2nd-order -40 dB/dec asymptote, Q peaking, phase slope)</span></div><textarea id="wsNotes" placeholder="Compare Butterworth Q ≈ 0.707 against high-Q resonance and verify phase at f = f_0..."></textarea></div>
+      <div class="ctrl"><div class="row"><span>Frequency Response &amp; Q Dynamics (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>Bode Asymptotes &amp; Telemetry (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
       <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
     </div>
   </main>
 </div>
 <script>
-const PRESETS={lpAudio:{name:"LP 1kHz",topo:"lp1",fc:1000,q:1.2,fp:2500},hpRumble:{name:"HP 120Hz",topo:"hp1",fc:120,q:1.2,fp:60},bpRes:{name:"BP Q=4",topo:"bp2",fc:1500,q:4.0,fp:1500},bpWide:{name:"BP Q=1",topo:"bp2",fc:2000,q:1.0,fp:4000}};
-const st={preset:"lpAudio",topo:"lp1",fc:1000,q:1.2,fp:2500};
+const PRESETS={lp07:{name:"LP Butter",topo:"lp",f0:1000,q:0.7,fp:1000},bp:{name:"BP 1kHz",topo:"bp",f0:1000,q:4.0,fp:1000},hp:{name:"HP 500Hz",topo:"hp",f0:500,q:0.7,fp:500},peak:{name:"High-Q LP",topo:"lp",f0:2000,q:6.0,fp:2000}};
+const st={preset:"lp07",topo:"lp",f0:1000,q:0.7,fp:1000};
 const cv=document.getElementById("bodeCanvas"),ctx=cv.getContext("2d");
-function respAt(f){const w=f/Math.max(1,st.fc);if(st.topo==="lp1"){const mag=1/Math.hypot(1,w),ph=-Math.atan(w)*180/Math.PI;return{db:20*Math.log10(Math.max(1e-6,mag)),ph};}if(st.topo==="hp1"){const mag=w/Math.hypot(1,w),ph=(90-Math.atan(w)*180/Math.PI);return{db:20*Math.log10(Math.max(1e-6,mag)),ph};}const q=Math.max(0.1,st.q),den=Math.hypot(1-w*w,w/q),mag=(w/q)/Math.max(1e-6,den),ph=Math.atan2(1-w*w,w/q)*180/Math.PI;return{db:20*Math.log10(Math.max(1e-6,mag)),ph};}
-function buildSweep(){const fMin=20,fMax=50000,n=160,pts=[];for(let i=0;i<=n;i++){const f=fMin*Math.pow(fMax/fMin,i/n);pts.push({f,...respAt(f)});}const pr=respAt(st.fp),slope=st.topo==="bp2"?"±20 dB/dec":(st.topo==="lp1"?"-20 dB/dec":"+20 dB/dec");return{pts,pr,slope};}
-function syncAndDraw(){topoIn.value=st.topo;fcIn.value=st.fc;qIn.value=st.q;fpIn.value=st.fp;topoOut.textContent=topoIn.options[topoIn.selectedIndex].text;fcOut.textContent=`${st.fc} Hz`;qOut.textContent=st.q.toFixed(2);fpOut.textContent=`${st.fp} Hz`;const m=buildSweep();kpiDb.textContent=`${m.pr.db.toFixed(1)} dB`;kpiPh.textContent=`${m.pr.ph.toFixed(1)}°`;kpiFc.textContent=`${st.fc} Hz`;kpiSlope.textContent=m.slope;const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:48,r:46,t:18,b:28},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,fMin=20,fMax=50000;const xFreq=f=>pad.l+((Math.log10(f)-Math.log10(fMin))/(Math.log10(fMax)-Math.log10(fMin)))*pw;const yDb=d=>pad.t+ph-((Math.max(-60,Math.min(20,d))+60)/80)*ph;const yPh=p=>pad.t+ph-((Math.max(-180,Math.min(180,p))+180)/360)*ph;ctx.strokeStyle="#263349";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,yDb(0));ctx.lineTo(pad.l+pw,yDb(0));ctx.stroke();ctx.strokeStyle="#f59e0b";ctx.lineWidth=1.4;ctx.beginPath();m.pts.forEach((pt,i)=>{const px=xFreq(pt.f),py=yPh(pt.ph);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});ctx.stroke();ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.2;ctx.beginPath();m.pts.forEach((pt,i)=>{const px=xFreq(pt.f),py=yDb(pt.db);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});ctx.stroke();const pxF=xFreq(st.fp),pyD=yDb(m.pr.db);ctx.fillStyle="#34d399";ctx.beginPath();ctx.arc(pxF,pyD,5,0,Math.PI*2);ctx.fill();ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText("20 Hz",pad.l,h-8);ctx.fillText("50 kHz",pad.l+pw-42,h-8);}
+function hComplex(f){const u=f/Math.max(1,st.f0),q=Math.max(0.05,st.q);let re=1-u*u,im=u/q;if(st.topo==="hp"){const mag2=re*re+im*im,numR=-u*u,numI=0;return{r:(numR*re+numI*im)/mag2,i:(numI*re-numR*im)/mag2};}if(st.topo==="bp"){const mag2=re*re+im*im,numR=0,numI=u/q;return{r:(numR*re+numI*im)/mag2,i:(numI*re-numR*im)/mag2};}const mag2=re*re+im*im;return{r:re/mag2,i:-im/mag2};}
+function evalBode(){const pts=[],fMin=10,fMax=100000,lMin=Math.log10(fMin),lMax=Math.log10(fMax);let pkDb=-999;for(let i=0;i<=160;i++){const f=Math.pow(10,lMin+(i/160)*(lMax-lMin)),c=hComplex(f),mag=Math.max(1e-6,Math.hypot(c.r,c.i)),db=20*Math.log10(mag),deg=(Math.atan2(c.i,c.r)*180)/Math.PI;if(db>pkDb)pkDb=db;pts.push({f,db,deg});}const cp=hComplex(st.fp),pMag=Math.max(1e-6,Math.hypot(cp.r,cp.i)),pDb=20*Math.log10(pMag),pDeg=(Math.atan2(cp.i,cp.r)*180)/Math.PI;return{pts,pDb,pDeg,pkDb};}
+function syncAndDraw(){topoIn.value=st.topo;f0In.value=st.f0;qIn.value=st.q;fpIn.value=st.fp;topoOut.textContent=st.topo==="lp"?"Low-Pass":st.topo==="hp"?"High-Pass":"Band-Pass";f0Out.textContent=`${st.f0} Hz`;qOut.textContent=st.q.toFixed(2);fpOut.textContent=`${st.fp} Hz`;kpiF0.textContent=`${st.f0} Hz`;const m=evalBode();kpiMag.textContent=`${m.pDb.toFixed(2)} dB`;kpiPh.textContent=`${m.pDeg.toFixed(1)} deg`;kpiPk.textContent=`${m.pkDb.toFixed(2)} dB`;const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:46,r:46,t:18,b:28},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,lMin=1,lMax=5;const xPx=f=>pad.l+((Math.log10(Math.max(10,f))-lMin)/(lMax-lMin))*pw,yDb=db=>pad.t+ph/2-(Math.max(-60,Math.min(30,db))/60)*ph,yDeg=dg=>pad.t+ph/2-(Math.max(-180,Math.min(180,dg))/360)*ph;ctx.strokeStyle="#263349";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,yDb(0));ctx.lineTo(pad.l+pw,yDb(0));ctx.stroke();ctx.strokeStyle="#f59e0b";ctx.lineWidth=1.2;ctx.beginPath();m.pts.forEach((pt,i)=>{const x=xPx(pt.f),y=yDeg(pt.deg);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.3;ctx.beginPath();m.pts.forEach((pt,i)=>{const x=xPx(pt.f),y=yDb(pt.db);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();const px=xPx(st.fp),py=yDb(m.pDb);ctx.fillStyle="#34d399";ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.fill();ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText("10 Hz",pad.l,h-8);ctx.fillText("100 kHz",pad.l+pw-54,h-8);}
 function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
 topoIn.addEventListener("change",e=>{st.topo=e.target.value;syncAndDraw();});
-["fc","q","fp"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+["f0","q","fp"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
 function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent=`Rubric Score: ${a+b} / 20`;}
 r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
 async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent=`Copied ${l}.`;}catch{statusMsg.textContent=`${l} ready (${t.length} chars).`;}}
-jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:buildSweep().pr,notes:wsNotes.value},null,2),"JSON"));
-csvBtn.addEventListener("click",()=>{const m=buildSweep();clip("freq_hz,gain_db,phase_deg\n"+m.pts.filter((_,i)=>i%4===0).map(d=>`${d.f.toFixed(1)},${d.db.toFixed(2)},${d.ph.toFixed(2)}`).join("\n"),"CSV");});
-resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.lpAudio);syncAndDraw();});
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:evalBode(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const m=evalBode();clip("freq_hz,gain_db,phase_deg
+"+m.pts.filter((_,i)=>i%4===0).map(d=>`${d.f.toFixed(2)},${d.db.toFixed(3)},${d.deg.toFixed(2)}`).join("
+"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.lp07);syncAndDraw();});
 window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
 </script>
 </body>

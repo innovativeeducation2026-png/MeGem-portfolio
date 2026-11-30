@@ -28,11 +28,11 @@
 <body>
   <header>
     <div><h1>MeGem Engineering &amp; Physics Simulator Suite</h1><div class="sub">Zero-dependency HTML5/Canvas/Web Audio labs · DPR-scaled rendering · Interactive telemetry, worksheets &amp; rubrics</div></div>
-    <div class="mono" id="headerCount">21 Verified · 31 Target</div>
+    <div class="mono" id="headerCount">22 Verified · 31 Target</div>
   </header>
   <div class="wrap">
     <section class="stats">
-      <div class="stat"><small>Verified Labs on Disk</small><strong id="verifiedStat">21</strong></div>
+      <div class="stat"><small>Verified Labs on Disk</small><strong id="verifiedStat">22</strong></div>
       <div class="stat"><small>Suite Target</small><strong>31 Simulators</strong></div>
       <div class="stat"><small>Architecture</small><strong>Zero-Dependency</strong></div>
       <div class="stat"><small>Container Standard</small><strong>1420px + DPR</strong></div>
@@ -63,7 +63,17 @@
       {file:"standing_wave_harmonics_lab.html",title:"Standing Wave Harmonics & Resonance Lab",domain:"Acoustics",desc:"Normal modes, harmonics, node spacing, rubric & export."},
       {file:"doppler_acoustic_shift_lab.html",title:"Acoustic Doppler Shift & Wavefront Lab",domain:"Acoustics",desc:"Moving source & observer shifts, Mach ratio, wavefronts, rubric & export."},
       {file:"impedance_matching_vswr_lab.html",title:"Transmission Line Reflection & VSWR Lab",domain:"RF & Antennas",desc:"Reflection coefficient Γ, VSWR, return loss, standing envelope, rubric & export."},
-    ];
+      {file:"step_response_pid_tuning_lab.html",title:"Closed-Loop PID Step Response Lab",domain:"Systems",desc:"Proportional, integral & derivative step response, overshoot, settling time, rubric & export."},
+      {file:"nyquist_stability_margin_lab.html",title:"Nyquist Polar Stability & Margin Lab",domain:"Systems",desc:"Open-loop GH(jω) polar plot, gain/phase margin, (-1,0) stability, rubric & export."},
+      {file:"fourier_series_harmonics_lab.html",title:"Fourier Series Harmonics & Gibbs Lab",domain:"Signals & Systems",desc:"Truncated square, sawtooth & triangle Fourier synthesis, roll-off, Gibbs overshoot, rubric & export."},
+      {file:"smith_chart_stub_matching_lab.html",title:"Smith Chart & Stub Matching Lab",domain:"RF & Antennas",desc:"Normalized Γ_L, VSWR, return loss, line travel & Z_in(d) locus, rubric & export."},
+      {file:"antenna_array_beamforming_lab.html",title:"Phased Antenna Array & Beamforming Lab",domain:"RF & Antennas",desc:"Uniform linear array factor AF(θ), beam steering, d/λ grating lobes, rubric & export."},
+      {file:"standing_wave_room_modes_lab.html",title:"Acoustic Standing Waves & Room Modes Lab",domain:"Acoustics",desc:"Rectangular room eigenmodes f_(m,n), pressure antinodes & nodal lines, rubric & export."},
+      {file:"doppler_acoustic_wavefront_lab.html",title:"Doppler Shift & Mach Cone Wavefront Lab",domain:"Acoustics",desc:"Moving acoustic fronts, approaching/receding pitch, Mach number & shock cone, rubric & export."},
+      {file:"pid_closed_loop_response_lab.html",title:"PID Closed-Loop Response & Tuning Lab",domain:"Control Systems",desc:"Closed-loop step response, P/I/D gains, overshoot, settling & steady-state error, rubric & export."},
+  {title:"Bode Frequency Response & Nyquist Stability Lab",file:"bode_nyquist_frequency_response_lab.html",category:"Control Theory"},
+  {title:"Power System Swing Equation, RoCoF & BESS FFR Lab",file:"power_system_swing_rocof_bess_lab.html",category:"Power Systems"}
+];
     const st={domain:"All",q:""};
     function render(){
       const q=st.q.trim().toLowerCase(),items=LABS.filter(l=>(st.domain==="All"||l.domain===st.domain)&&(!q||l.title.toLowerCase().includes(q)||l.file.toLowerCase().includes(q)||l.desc.toLowerCase().includes(q)));

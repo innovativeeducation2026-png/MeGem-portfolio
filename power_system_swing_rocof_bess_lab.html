@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Power System Swing Equation, RoCoF &amp; BESS FFR Lab</title><style>
+:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+input[type=range],textarea{width:100%;accent-color:var(--accent)}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}.mono{font-family:ui-monospace,monospace}
+</style></head><body>
+<header><div><h1>Power System Swing Equation, RoCoF &amp; BESS FFR Lab</h1><div class="sub">2H/f0 · df/dt = Pm - Pe + Pbess - D·Δf · Worksheet, 20-mark rubric &amp; JSON/CSV export</div></div>
+<div style="display:flex;gap:8px"><button id="jsonBtn" type="button">Export JSON</button><button id="csvBtn" type="button">Export CSV</button><button id="resetBtn" type="button">Reset</button></div></header>
+<div class="wrap"><aside><div class="card"><h2>Disturbance Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+<div class="card"><h2>Grid &amp; BESS Parameters</h2>
+<div class="ctrl"><div class="row"><span>Inertia H</span><span class="mono" id="hOut">4.00 s</span></div><input id="hIn" type="range" min="1.5" max="10" step="0.25" value="4"/></div>
+<div class="ctrl"><div class="row"><span>Step ΔP</span><span class="mono" id="dpOut">-120 MW</span></div><input id="dpIn" type="range" min="-300" max="300" step="10" value="-120"/></div>
+<div class="ctrl"><div class="row"><span>BESS FFR</span><span class="mono" id="bessOut">80 MW</span></div><input id="bessIn" type="range" min="0" max="200" step="5" value="80"/></div>
+<div class="ctrl"><div class="row"><span>Damping D</span><span class="mono" id="dOut">12 MW/Hz</span></div><input id="dIn" type="range" min="2" max="40" step="1" value="12"/></div>
+<div id="statusMsg" class="sub mono">Ready</div></div></aside>
+<main><div class="card"><canvas id="swingCanvas"></canvas><div class="kpis">
+<div class="kpi"><small>Initial RoCoF</small><strong id="kpiRocof">-0.300 Hz/s</strong></div>
+<div class="kpi"><small>Nadir / Peak</small><strong id="kpiNadir">49.82 Hz</strong></div>
+<div class="kpi"><small>Steady Freq</small><strong id="kpiSs">49.97 Hz</strong></div>
+<div class="kpi"><small>BESS Arrest</small><strong id="kpiBess">80.0 MW</strong></div></div></div>
+<div class="card"><h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+<div class="ctrl"><div class="row"><span>Worksheet Observations</span></div><textarea id="wsNotes" placeholder="Record RoCoF, nadir arrest, and BESS FFR dynamics..."></textarea></div>
+<div class="ctrl"><div class="row"><span>Swing &amp; RoCoF (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9"/></div>
+<div class="ctrl"><div class="row"><span>BESS &amp; Telemetry (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8"/></div>
+<div class="mono" id="rTot">Rubric Score: 17 / 20</div></div></main></div>
+<script>
+const PRESETS={genTrip:{name:"120 MW Gen Trip",h:4,dp:-120,bess:80,d:12},lowInertia:{name:"Low Inertia",h:2,dp:-180,bess:120,d:8},loadDrop:{name:"Load Drop +150",h:5,dp:150,bess:60,d:14},noBess:{name:"No BESS",h:3.5,dp:-120,bess:0,d:10}};
+const st={preset:"genTrip",h:4,dp:-120,bess:80,d:12};
+const cv=document.getElementById("swingCanvas"),ctx=cv.getContext("2d");
+function simSwing(){const f0=50,sBase=1000,dt=0.02,steps=500;let df=0,pBess=0,t=0;const rows=[],initRocof=(f0*st.dp)/(2*st.h*sBase);let exDf=0,exT=0;for(let i=0;i<=steps;i++){const tgt=st.dp<0?Math.min(st.bess,-st.dp):0;pBess+=(tgt-pBess)*(1-Math.exp(-dt/0.15));const rocof=(f0*(st.dp+pBess-st.d*df))/(2*st.h*sBase);rows.push({t,f:f0+df,rocof,pBess});if(Math.abs(df)>=Math.abs(exDf)){exDf=df;exT=t;}df+=rocof*dt;t+=dt;}const ssDf=(st.dp<0?Math.max(st.dp+st.bess,st.dp):st.dp)/Math.max(1,st.d);return{rows,initRocof,nadir:f0+exDf,exT,ssFreq:f0+ssDf,maxBess:Math.max(...rows.map(r=>r.pBess))};}
+function syncAndDraw(){hIn.value=st.h;dpIn.value=st.dp;bessIn.value=st.bess;dIn.value=st.d;hOut.textContent=st.h.toFixed(2)+" s";dpOut.textContent=(st.dp>0?"+":"")+st.dp+" MW";bessOut.textContent=st.bess+" MW";dOut.textContent=st.d+" MW/Hz";const sim=simSwing();kpiRocof.textContent=sim.initRocof.toFixed(3)+" Hz/s";kpiNadir.textContent=sim.nadir.toFixed(2)+" Hz";kpiSs.textContent=sim.ssFreq.toFixed(2)+" Hz";kpiBess.textContent=sim.maxBess.toFixed(1)+" MW";const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:50,r:20,t:16,b:26},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,xPx=x=>pad.l+(x/10)*pw,yF=f=>pad.t+ph*0.5-((f-50)/0.8)*(ph*0.44),yR=rc=>pad.t+ph*0.5-(Math.max(-1.5,Math.min(1.5,rc))/1.5)*(ph*0.42);ctx.strokeStyle="#263349";ctx.beginPath();ctx.moveTo(pad.l,yF(50));ctx.lineTo(pad.l+pw,yF(50));ctx.stroke();ctx.strokeStyle="#f59e0b";ctx.lineWidth=1.5;ctx.beginPath();sim.rows.forEach((p,i)=>{const x=xPx(p.t),y=yR(p.rocof);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.2;ctx.beginPath();sim.rows.forEach((p,i)=>{const x=xPx(p.t),y=yF(p.f);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();ctx.fillStyle="#34d399";ctx.beginPath();ctx.arc(xPx(sim.exT),yF(sim.nadir),4.5,0,Math.PI*2);ctx.fill();}
+function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
+["h","dp","bess","d"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent="Rubric Score: "+(a+b)+" / 20";}
+r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
+async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent="Copied "+l+".";}catch{statusMsg.textContent=l+" ready ("+t.length+" chars).";}}
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,summary:simSwing(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const sim=simSwing();clip("time_s,freq_hz,rocof_hz_s,bess_mw
+"+sim.rows.filter((_,i)=>i%5===0).map(d=>d.t.toFixed(2)+","+d.f.toFixed(4)+","+d.rocof.toFixed(4)+","+d.pBess.toFixed(2)).join("
+"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.genTrip);syncAndDraw();});
+window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
+</script></body></html>

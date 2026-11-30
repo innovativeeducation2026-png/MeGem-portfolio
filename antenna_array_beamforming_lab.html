@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Phased Antenna Array &amp; Beamforming Lab</title>
+<style>
+:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+input[type=range],textarea{width:100%;accent-color:var(--accent)}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+.mono{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Phased Antenna Array &amp; Beamforming Lab</h1>
+    <div class="sub">Uniform linear array factor AF(θ) · Beam steering, element spacing d/λ &amp; sidelobe level · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button id="jsonBtn" type="button">Export JSON</button>
+    <button id="csvBtn" type="button">Export CSV</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="card"><h2>Array Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+    <div class="card">
+      <h2>Beamformer Parameters</h2>
+      <div class="ctrl"><div class="row"><span>Elements N</span><span class="mono" id="nOut">8</span></div><input id="nIn" type="range" min="2" max="24" step="1" value="8" /></div>
+      <div class="ctrl"><div class="row"><span>Spacing d / λ</span><span class="mono" id="dOut">0.50 λ</span></div><input id="dIn" type="range" min="0.15" max="1.25" step="0.05" value="0.5" /></div>
+      <div class="ctrl"><div class="row"><span>Progressive Phase β</span><span class="mono" id="bOut">-90.0 deg</span></div><input id="bIn" type="range" min="-180" max="180" step="5" value="-90" /></div>
+      <div class="ctrl"><div class="row"><span>Probe Angle θ</span><span class="mono" id="thOut">+30.0 deg</span></div><input id="thIn" type="range" min="-90" max="90" step="1" value="30" /></div>
+      <div id="statusMsg" class="sub mono">Ready · Cyan = |AF(θ)| pattern, Amber = steering angle, Emerald = probe</div>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <canvas id="beamCanvas"></canvas>
+      <div class="kpis">
+        <div class="kpi"><small>Steered Peak θ_0</small><strong id="kpiTh0">+30.0 deg</strong></div>
+        <div class="kpi"><small>Max Sidelobe</small><strong id="kpiSll">-13.2 dB</strong></div>
+        <div class="kpi"><small>Probe |AF(θ)|</small><strong id="kpiAf">0.00 dB</strong></div>
+        <div class="kpi"><small>Grating Risk</small><strong id="kpiGr">LOW</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+      <div class="ctrl"><div class="row"><span>Worksheet Observations (Phase shift β = -2π(d/λ)sin θ_0, spacing d > λ/2 grating lobes)</span></div><textarea id="wsNotes" placeholder="Relate progressive phase shift β to beam steering θ_0 and check when d/λ exceeds 0.5..."></textarea></div>
+      <div class="ctrl"><div class="row"><span>Array Factor &amp; Beam Steering (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>Sidelobes, Grating Lobes &amp; Telemetry (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
+      <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+    </div>
+  </main>
+</div>
+<script>
+const PRESETS={steer:{name:"Steer +30°",n:8,d:0.5,b:-90,th:30},broad:{name:"Broadside",n:8,d:0.5,b:0,th:0},grate:{name:"Grating d=0.9",n:8,d:0.9,b:-120,th:35},comp:{name:"Compact 4",n:4,d:0.4,b:-50,th:20}};
+const st={preset:"steer",n:8,d:0.5,b:-90,th:30};
+const cv=document.getElementById("beamCanvas"),ctx=cv.getContext("2d");
+function afNorm(deg){const rad=(deg*Math.PI)/180,betaRad=(st.b*Math.PI)/180,psi=2*Math.PI*st.d*Math.sin(rad)+betaRad,den=Math.sin(psi*0.5);if(Math.abs(den)<1e-6)return 1;return Math.min(1,Math.abs(Math.sin(st.n*psi*0.5)/(st.n*den)));}
+function evalArray(){const pts=[];let mainAf=0,mainAng=st.th;for(let i=0;i<=180;i++){const a=-90+i,val=afNorm(a);pts.push({deg:a,af:val,db:20*Math.log10(Math.max(1e-4,val))});if(val>mainAf){mainAf=val;mainAng=a;}}const sinReq=Math.max(-1,Math.min(1,-((st.b*Math.PI)/180)/(2*Math.PI*Math.max(0.05,st.d))));const steerDeg=(Math.asin(sinReq)*180)/Math.PI;let maxSide=0;for(const p of pts){if(Math.abs(p.deg-steerDeg)>12&&p.af>maxSide)maxSide=p.af;}const sllDb=20*Math.log10(Math.max(1e-4,maxSide)),probeAf=afNorm(st.th),probeDb=20*Math.log10(Math.max(1e-4,probeAf)),grating=st.d>0.55;return{pts,steerDeg,sllDb,probeDb,grating,mainAng};}
+function syncAndDraw(){nIn.value=st.n;dIn.value=st.d;bIn.value=st.b;thIn.value=st.th;nOut.textContent=String(st.n);dOut.textContent=`${st.d.toFixed(2)} λ`;bOut.textContent=`${st.b>=0?"+":""}${st.b.toFixed(1)} deg`;thOut.textContent=`${st.th>=0?"+":""}${st.th.toFixed(1)} deg`;const m=evalArray();kpiTh0.textContent=`${m.steerDeg>=0?"+":""}${m.steerDeg.toFixed(1)} deg`;kpiSll.textContent=`${m.sllDb.toFixed(1)} dB`;kpiAf.textContent=`${m.probeDb.toFixed(1)} dB`;kpiGr.textContent=m.grating?"ELEVATED":"LOW";kpiGr.style.color=m.grating?"var(--warn)":"var(--ok)";const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:42,r:18,t:18,b:28},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,xPx=deg=>pad.l+((deg+90)/180)*pw,yPx=val=>pad.t+ph-val*(ph*0.92);ctx.strokeStyle="#263349";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,yPx(0));ctx.lineTo(pad.l+pw,yPx(0));ctx.stroke();ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle="#f59e0b";ctx.beginPath();ctx.moveTo(xPx(m.steerDeg),pad.t);ctx.lineTo(xPx(m.steerDeg),pad.t+ph);ctx.stroke();ctx.restore();ctx.strokeStyle="#38bdf8";ctx.lineWidth=2.2;ctx.beginPath();m.pts.forEach((pt,i)=>{const x=xPx(pt.deg),y=yPx(pt.af);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();const px=xPx(st.th),py=yPx(afNorm(st.th));ctx.fillStyle="#34d399";ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.fill();ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText("-90°",pad.l,h-8);ctx.fillText("0°",pad.l+pw*0.5-8,h-8);ctx.fillText("+90°",pad.l+pw-28,h-8);}
+function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
+["n","d","b","th"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent=`Rubric Score: ${a+b} / 20`;}
+r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
+async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent=`Copied ${l}.`;}catch{statusMsg.textContent=`${l} ready (${t.length} chars).`;}}
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:evalArray(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const m=evalArray();clip("angle_deg,af_norm,af_db
+"+m.pts.filter((_,i)=>i%3===0).map(d=>`${d.deg},${d.af.toFixed(4)},${d.db.toFixed(2)}`).join("
+"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.steer);syncAndDraw();});
+window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
+</script>
+</body>
+</html>

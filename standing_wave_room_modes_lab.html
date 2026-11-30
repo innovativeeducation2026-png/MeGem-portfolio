@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Acoustic Standing Waves &amp; Room Modes Lab</title>
+<style>
+:root{--bg:#0b0f17;--panel:#131a26;--panel2:#192232;--text:#e6edf7;--muted:#93a4bc;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b;--border:#263349}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--border)}
+h1{font-size:1.15rem;margin:0}.sub{font-size:0.84rem;color:var(--muted)}
+.wrap{max-width:1420px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:16px}
+@media(max-width:940px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{font-size:0.95rem;margin:0 0 10px;color:var(--accent)}
+.ctrl{margin-bottom:10px}.row{display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px}
+input[type=range],textarea{width:100%;accent-color:var(--accent)}
+textarea{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px;font-size:0.82rem;min-height:66px;resize:vertical}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:0.82rem;cursor:pointer}
+button.active{background:#0c4a6e;border-color:var(--accent);color:#fff}
+canvas{width:100%;height:340px;display:block;background:#070b11;border:1px solid var(--border);border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+.kpi strong{font-family:ui-monospace,monospace;font-size:0.96rem}
+.mono{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Acoustic Standing Waves &amp; Room Modes Lab</h1>
+    <div class="sub">Rectangular room eigenmodes f_(m,n) · Axial, tangential &amp; oblique pressure nodes · Worksheet, 20-mark rubric &amp; JSON/CSV export</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button id="jsonBtn" type="button">Export JSON</button>
+    <button id="csvBtn" type="button">Export CSV</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="card"><h2>Mode Presets</h2><div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+    <div class="card">
+      <h2>Enclosure &amp; Mode Indices</h2>
+      <div class="ctrl"><div class="row"><span>Length L_x</span><span class="mono" id="lxOut">5.00 m</span></div><input id="lxIn" type="range" min="2.0" max="12.0" step="0.25" value="5.0" /></div>
+      <div class="ctrl"><div class="row"><span>Width L_y</span><span class="mono" id="lyOut">3.80 m</span></div><input id="lyIn" type="range" min="2.0" max="10.0" step="0.25" value="3.8" /></div>
+      <div class="ctrl"><div class="row"><span>Mode Index m</span><span class="mono" id="mOut">2</span></div><input id="mIn" type="range" min="0" max="6" step="1" value="2" /></div>
+      <div class="ctrl"><div class="row"><span>Mode Index n</span><span class="mono" id="nOut">1</span></div><input id="nIn" type="range" min="0" max="6" step="1" value="1" /></div>
+      <div id="statusMsg" class="sub mono">Ready · Cyan/Amber = |p(x,y)| standing pressure, dashed = nodal lines</div>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <canvas id="modeCanvas"></canvas>
+      <div class="kpis">
+        <div class="kpi"><small>Eigenfrequency</small><strong id="kpiFreq">61.4 Hz</strong></div>
+        <div class="kpi"><small>Wavelength λ</small><strong id="kpiLam">5.59 m</strong></div>
+        <div class="kpi"><small>Mode Class</small><strong id="kpiCls">OBLIQUE</strong></div>
+        <div class="kpi"><small>Nodal Planes</small><strong id="kpiNodes">3</strong></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Student Worksheet &amp; 20-Mark Rubric</h2>
+      <div class="ctrl"><div class="row"><span>Worksheet Observations (Axial vs oblique modes, pressure antinodes at walls, standing wave nodes)</span></div><textarea id="wsNotes" placeholder="Contrast axial modes along one axis against oblique modes and locate pressure nodes inside the room..."></textarea></div>
+      <div class="ctrl"><div class="row"><span>Modal Acoustics &amp; Standing Waves (/10)</span><span class="mono" id="r1Out">9</span></div><input id="r1In" type="range" min="0" max="10" step="1" value="9" /></div>
+      <div class="ctrl"><div class="row"><span>Boundary Nodes &amp; Telemetry (/10)</span><span class="mono" id="r2Out">8</span></div><input id="r2In" type="range" min="0" max="10" step="1" value="8" /></div>
+      <div class="mono" id="rTot">Rubric Score: 17 / 20</div>
+    </div>
+  </main>
+</div>
+<script>
+const C_SOUND=343.0;
+const PRESETS={obl:{name:"Oblique (2,1)",lx:5.0,ly:3.8,m:2,n:1},ax:{name:"Axial (2,0)",lx:5.0,ly:3.8,m:2,n:0},bass:{name:"Room (1,1)",lx:4.5,ly:3.5,m:1,n:1},hi:{name:"High (3,2)",lx:6.0,ly:4.0,m:3,n:2}};
+const st={preset:"obl",lx:5.0,ly:3.8,m:2,n:1};
+const cv=document.getElementById("modeCanvas"),ctx=cv.getContext("2d");
+function evalMode(){const mIdx=Math.max(0,st.m),nIdx=Math.max(0,st.n),effM=mIdx===0&&nIdx===0?1:mIdx,effN=mIdx===0&&nIdx===0?0:nIdx;const freq=(C_SOUND*0.5)*Math.sqrt(Math.pow(effM/st.lx,2)+Math.pow(effN/st.ly,2)),lam=C_SOUND/Math.max(1e-3,freq);const cls=effM>0&&effN>0?"OBLIQUE":"AXIAL",nodes=effM+effN;const grid=[];const gx=32,gy=24;for(let iy=0;iy<gy;iy++){const yn=iy/(gy-1);for(let ix=0;ix<gx;ix++){const xn=ix/(gx-1),amp=Math.abs(Math.cos(effM*Math.PI*xn)*Math.cos(effN*Math.PI*yn));grid.push({x:+(xn*st.lx).toFixed(3),y:+(yn*st.ly).toFixed(3),p:+amp.toFixed(4)});}}return{effM,effN,freq,lam,cls,nodes,grid};}
+function syncAndDraw(){lxIn.value=st.lx;lyIn.value=st.ly;mIn.value=st.m;nIn.value=st.n;lxOut.textContent=`${st.lx.toFixed(2)} m`;lyOut.textContent=`${st.ly.toFixed(2)} m`;mOut.textContent=String(st.m);nOut.textContent=String(st.n);const md=evalMode();kpiFreq.textContent=`${md.freq.toFixed(1)} Hz`;kpiLam.textContent=`${md.lam.toFixed(2)} m`;kpiCls.textContent=md.cls;kpiNodes.textContent=String(md.nodes);const dpr=Math.min(window.devicePixelRatio||1,2),r=cv.getBoundingClientRect();cv.width=Math.max(240,Math.floor(r.width*dpr));cv.height=Math.max(200,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);const w=r.width,h=r.height;ctx.clearRect(0,0,w,h);const pad={l:24,r:24,t:20,b:28},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b,cols=64,rows=48,cw=pw/cols,ch=ph/rows;for(let iy=0;iy<rows;iy++){const yn=iy/(rows-1),cyTerm=Math.cos(md.effN*Math.PI*yn);for(let ix=0;ix<cols;ix++){const xn=ix/(cols-1),val=Math.abs(Math.cos(md.effM*Math.PI*xn)*cyTerm);const rCol=Math.round(11+val*45),gCol=Math.round(15+val*175),bCol=Math.round(23+val*225);ctx.fillStyle=`rgb(${rCol},${gCol},${bCol})`;ctx.fillRect(pad.l+ix*cw,pad.t+iy*ch,cw+0.6,ch+0.6);}}ctx.strokeStyle="#38bdf8";ctx.lineWidth=1.5;ctx.strokeRect(pad.l,pad.t,pw,ph);ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle="#f59e0b";ctx.lineWidth=1.2;for(let k=1;k<=md.effM;k++){const xPos=pad.l+((2*k-1)/(2*md.effM))*pw;ctx.beginPath();ctx.moveTo(xPos,pad.t);ctx.lineTo(xPos,pad.t+ph);ctx.stroke();}for(let k=1;k<=md.effN;k++){const yPos=pad.t+((2*k-1)/(2*md.effN))*ph;ctx.beginPath();ctx.moveTo(pad.l,yPos);ctx.lineTo(pad.l+pw,yPos);ctx.stroke();}ctx.restore();ctx.fillStyle="#93a4bc";ctx.font="11px monospace";ctx.fillText(`Mode (${md.effM},${md.effN}) · ${st.lx.toFixed(1)}m × ${st.ly.toFixed(1)}m`,pad.l,h-8);}
+function initPresets(){presetBar.innerHTML="";Object.entries(PRESETS).forEach(([k,p])=>{const b=document.createElement("button");b.type="button";b.textContent=p.name;if(st.preset===k)b.classList.add("active");b.addEventListener("click",()=>{st.preset=k;Object.assign(st,p);initPresets();syncAndDraw();});presetBar.appendChild(b);});}
+["lx","ly","m","n"].forEach(k=>document.getElementById(k+"In").addEventListener("input",e=>{st[k]=Number(e.target.value);syncAndDraw();}));
+function updRubric(){const a=Number(r1In.value),b=Number(r2In.value);r1Out.textContent=a;r2Out.textContent=b;rTot.textContent=`Rubric Score: ${a+b} / 20`;}
+r1In.addEventListener("input",updRubric);r2In.addEventListener("input",updRubric);
+async function clip(t,l){try{await navigator.clipboard.writeText(t);statusMsg.textContent=`Copied ${l}.`;}catch{statusMsg.textContent=`${l} ready (${t.length} chars).`;}}
+jsonBtn.addEventListener("click",()=>clip(JSON.stringify({state:st,metrics:evalMode(),notes:wsNotes.value},null,2),"JSON"));
+csvBtn.addEventListener("click",()=>{const md=evalMode();clip("x_m,y_m,p_norm
+"+md.grid.map(d=>`${d.x},${d.y},${d.p}`).join("
+"),"CSV");});
+resetBtn.addEventListener("click",()=>{Object.assign(st,PRESETS[st.preset]||PRESETS.obl);syncAndDraw();});
+window.addEventListener("resize",syncAndDraw);initPresets();syncAndDraw();updRubric();
+</script>
+</body>
+</html>
