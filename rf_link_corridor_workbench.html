@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RF Link Budget & Corridor Margin Workbench</title>
+  <style>
+    :root {
+      --bg: #0b1018; --panel: #131b28; --text: #e6edf7; --muted: #9fb0c7;
+      --accent: #a78bfa; --ok: #34d399; --bad: #f87171; --border: #263449;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    h1 { margin: 0 0 6px; font-size: 1.25rem; }
+    p.sub { margin: 0 0 16px; color: var(--muted); font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    label { display: flex; justify-content: space-between; font-size: 0.88rem; margin: 10px 0 4px; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    canvas { width: 100%; height: 220px; background: #090d14; border: 1px solid var(--border); border-radius: 8px; display: block; }
+    .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .kpi div { background: #0d1420; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+    .kpi span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .kpi strong { font-size: 1rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button { background: #1d2b40; color: var(--text); border: 1px solid #385073; border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 0.85rem; }
+    button:hover { border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.84rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>RF Link Budget &amp; Corridor Margin Workbench</h1>
+  <p class="sub">Offline path-loss, fade margin &amp; link reliability lab — 4 &times; 5 (20-mark) rubric, JSON/CSV export, zero external assets.</p>
+
+  <div class="grid">
+    <div class="card">
+      <strong>Transceiver &amp; Corridor Parameters</strong>
+      <label>TX Power + Antenna Gains (dBm/dBi): <span id="eirpVal">26.0</span></label>
+      <input id="eirp" type="range" min="10" max="45" step="1" value="26" />
+
+      <label>Carrier Frequency (MHz): <span id="freqVal">2400</span></label>
+      <input id="freqMhz" type="range" min="400" max="6000" step="100" value="2400" />
+
+      <label>Corridor Range (km): <span id="distVal">3.5</span></label>
+      <input id="distKm" type="range" min="0.2" max="20" step="0.2" value="3.5" />
+
+      <label>RX Sensitivity Threshold (dBm): <span id="sensVal">-92.0</span></label>
+      <input id="rxSens" type="range" min="-115" max="-65" step="1" value="-92" />
+
+      <div class="kpi">
+        <div><span>Fade Margin</span><strong id="marginOut">+13.4 dB</strong></div>
+        <div><span>Path Loss</span><strong id="lossOut">110.6 dB</strong></div>
+        <div><span>Link Status</span><strong id="statusOut">PASS</strong></div>
+      </div>
+
+      <div class="btn-row">
+        <button id="jsonBtn" type="button">Export JSON</button>
+        <button id="csvBtn" type="button">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Link Margin vs. Range Profile</strong>
+      <canvas id="rfCanvas" width="560" height="220"></canvas>
+      <p class="sub" style="margin-top:8px;margin-bottom:0;">
+        Violet: link margin (dB) across corridor distance. Dashed green: 10 dB target fade margin floor.
+      </p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <strong>Gold Standard 4 &times; 5-Mark Rubric (Total: 20 Marks)</strong>
+    <table>
+      <thead><tr><th>Criterion</th><th>Max</th><th>Evidence Focus</th></tr></thead>
+      <tbody>
+        <tr><td>1. Free-Space &amp; Corridor Loss</td><td>5</td><td>Accurate path-loss scaling with frequency and distance.</td></tr>
+        <tr><td>2. Link Budget &amp; Fade Margin</td><td>5</td><td>Correct margin calculation relative to receiver sensitivity.</td></tr>
+        <tr><td>3. Range &amp; Reliability Trade-Off</td><td>5</td><td>Clear identification of margin drop below operational threshold.</td></tr>
+        <tr><td>4. Telemetry &amp; Audit Export</td><td>5</td><td>Reproducible JSON/CSV export for link engineering review.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const els = {
+      eirp: document.getElementById("eirp"),
+      freqMhz: document.getElementById("freqMhz"),
+      distKm: document.getElementById("distKm"),
+      rxSens: document.getElementById("rxSens"),
+      eirpVal: document.getElementById("eirpVal"),
+      freqVal: document.getElementById("freqVal"),
+      distVal: document.getElementById("distVal"),
+      sensVal: document.getElementById("sensVal"),
+      marginOut: document.getElementById("marginOut"),
+      lossOut: document.getElementById("lossOut"),
+      statusOut: document.getElementById("statusOut"),
+      canvas: document.getElementById("rfCanvas")
+    };
+    const ctx = els.canvas.getContext("2d");
+
+    function fsplDb(dKm, fMhz) {
+      const safeD = Math.max(0.05, dKm);
+      return 32.45 + 20 * Math.log10(safeD) + 20 * Math.log10(fMhz);
+    }
+
+    function calcLink() {
+      const eirp = parseFloat(els.eirp.value);
+      const fMhz = parseFloat(els.freqMhz.value);
+      const dKm = parseFloat(els.distKm.value);
+      const sens = parseFloat(els.rxSens.value);
+
+      const lossDb = +fsplDb(dKm, fMhz).toFixed(1);
+      const rxDbm = +(eirp - lossDb).toFixed(1);
+      const marginDb = +(rxDbm - sens).toFixed(1);
+      const status = marginDb >= 10 ? "PASS" : (marginDb >= 0 ? "MARGINAL" : "FAIL");
+
+      const points = [];
+      for (let i = 1; i <= 10; i++) {
+        const r = +((dKm * i) / 10).toFixed(2);
+        const l = +fsplDb(r, fMhz).toFixed(1);
+        const m = +((eirp - l) - sens).toFixed(1);
+        points.push({ range_km: r, path_loss_db: l, margin_db: m });
+      }
+      return { eirp, freq_mhz: fMhz, dist_km: dKm, rx_sens_dbm: sens, loss_db: lossDb, rx_dbm: rxDbm, margin_db: marginDb, status, points };
+    }
+
+    function render() {
+      const r = calcLink();
+      els.eirpVal.textContent = r.eirp.toFixed(1);
+      els.freqVal.textContent = r.freq_mhz.toFixed(0);
+      els.distVal.textContent = r.dist_km.toFixed(1);
+      els.sensVal.textContent = r.rx_sens_dbm.toFixed(1);
+
+      const sign = r.margin_db >= 0 ? "+" : "";
+      els.marginOut.textContent = `${sign}${r.margin_db.toFixed(1)} dB`;
+      els.lossOut.textContent = `${r.loss_db.toFixed(1)} dB`;
+      els.statusOut.textContent = r.status;
+      els.statusOut.style.color = r.status === "PASS" ? "var(--ok)" : "var(--bad)";
+
+      const w = els.canvas.width, h = els.canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const padL = 48, padR = 16, padT = 16, padB = 26;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+
+      const vals = r.points.map(p => p.margin_db).concat([10, -10]);
+      const maxM = Math.max(...vals, 20);
+      const minM = Math.min(...vals, -20);
+
+      ctx.strokeStyle = "#263449";
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (plotH * i) / 4;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        const mLbl = (maxM - ((maxM - minM) * i) / 4).toFixed(0);
+        ctx.fillStyle = "#9fb0c7";
+        ctx.font = "11px monospace";
+        ctx.fillText(mLbl, 6, y + 4);
+      }
+
+      const floorY = padT + plotH * ((maxM - 10) / (maxM - minM));
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#34d399";
+      ctx.beginPath(); ctx.moveTo(padL, floorY); ctx.lineTo(w - padR, floorY); ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = "#a78bfa";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      r.points.forEach((pt, idx) => {
+        const x = padL + (plotW * idx) / (r.points.length - 1);
+        const y = padT + plotH * ((maxM - pt.margin_db) / (maxM - minM));
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#9fb0c7";
+      ctx.font = "11px monospace";
+      ctx.fillText("0.1x", padL, h - 8);
+      ctx.fillText(`${r.dist_km.toFixed(1)} km`, w - padR - 42, h - 8);
+    }
+
+    function saveFile(name, text, type) {
+      const blob = new Blob([text], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    }
+
+    document.getElementById("jsonBtn").addEventListener("click", () => {
+      saveFile("rf_link_corridor_budget.json", JSON.stringify(calcLink(), null, 2), "application/json");
+    });
+    document.getElementById("csvBtn").addEventListener("click", () => {
+      const r = calcLink();
+      const lines = ["range_km,path_loss_db,margin_db,status"];
+      r.points.forEach(pt => lines.push(`${pt.range_km},${pt.path_loss_db},${pt.margin_db},${r.status}`));
+      saveFile("rf_link_corridor_budget.csv", lines.join("\n"), "text/csv");
+    });
+
+    ["eirp", "freqMhz", "distKm", "rxSens"].forEach(id => els[id].addEventListener("input", render));
+    render();
+  </script>
+
+<script id="megemClickjackGuard">
+(function () {
+  try {
+    if (window.top !== window.self) {
+      document.documentElement.style.display = "none";
+      try { window.top.location = window.self.location.href; } catch (e) {}
+    }
+  } catch (e) {
+    document.documentElement.style.display = "none";
+  }
+})();
+</script>
+</body>
+</html>

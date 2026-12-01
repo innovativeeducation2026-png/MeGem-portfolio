@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Public-Sector & Institutional Commissioning Workbench</title>
+  <style>
+    :root {
+      --bg: #0b0f17; --panel: #131a26; --panel-2: #192232;
+      --text: #e6edf7; --muted: #93a4bc; --accent: #38bdf8;
+      --accent-2: #34d399; --warn: #f59e0b; --danger: #f87171;
+      --border: #263349;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    h1 { font-size: 1.15rem; margin: 0; }
+    h2 { font-size: 1rem; margin: 0 0 10px 0; color: var(--accent); }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.2rem; font-weight: 700; margin-top: 2px; color: var(--accent); }
+    .kpi-val.ok { color: var(--accent-2); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.bad { color: var(--danger); }
+    .ctrl { margin-bottom: 12px; }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 0.86rem; margin-bottom: 4px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select, button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 12px; font-size: 0.85rem; cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0c4a6e; border-color: var(--accent); font-weight: 600; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    canvas { width: 100%; height: 240px; display: block; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; }
+    .status-box { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); font-size: 0.86rem; margin-top: 10px; }
+    .rubric-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.86rem; }
+    .rubric-row:last-child { border-bottom: none; }
+    pre { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 0.8rem; overflow-x: auto; white-space: pre-wrap; color: #cbd5e1; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; background: var(--panel-2); border: 1px solid var(--border); color: var(--accent-2); }
+  </style>
+
+<script id="megemClickjackGuard">
+(function () {
+  try {
+    if (window.top !== window.self) {
+      document.documentElement.style.display = "none";
+      try { window.top.location = window.self.location.href; } catch (e) {}
+    }
+  } catch (e) {
+    document.documentElement.style.display = "none";
+  }
+})();
+</script>
+</head>
+<body>
+  <header>
+    <div><h1>Public-Sector & Institutional Commissioning Workbench</h1><div class="sub">Fixed-scope tiers, £75–£150/hr blocks, Paid or Owned Only & 4 × 5 rubric</div></div>
+    <div class="btn-row"><button id="btnAudit">£3,750 Audit</button><button id="btnPack" class="primary">£24,500 Pack</button><button id="btnJson">JSON</button><button id="btnCsv">CSV</button></div>
+  </header>
+  <main class="container">
+    <div class="grid-2">
+  <section class="card">
+    <h2>1. Fixed-Scope &amp; Specialist Block</h2>
+    <div class="ctrl"><label><span>Package Tier</span><strong id="lblPkg">£24,500</strong></label>
+      <select id="selPkg" style="width:100%;">
+        <option value="3750">Audit Tier (£3,750)</option>
+        <option value="6500">Single Lab (£6,500)</option>
+        <option value="22500">Telemetry Suite (£22,500)</option>
+        <option value="24500" selected>Corridor Pack (£24,500)</option>
+        <option value="75000">Institutional Build (£75,000)</option>
+        <option value="120000">Full Deployment (£120,000)</option>
+      </select>
+    </div>
+    <div class="ctrl"><label><span>Specialist Rate (£75–£150/hr)</span><strong id="lblRate">£125/hr</strong></label><input id="rngRate" type="range" min="75" max="150" step="5" value="125" /></div>
+    <div class="ctrl"><label><span>Block Hours</span><strong id="lblHrs">16 h</strong></label><input id="rngHrs" type="range" min="0" max="80" step="4" value="16" /></div>
+    <div class="ctrl"><label><span>Upfront Milestone</span><strong id="lblDep">40%</strong></label><input id="rngDep" type="range" min="25" max="60" step="5" value="40" /></div>
+    <div class="ctrl"><label><span>Revision Cap</span><strong id="lblRev">2</strong></label><input id="rngRev" type="range" min="1" max="5" step="1" value="2" /></div>
+  </section>
+  <section class="card">
+    <h2>2. Commercial &amp; Airlock Gate</h2>
+    <div class="grid-4">
+      <div class="kpi"><div class="kpi-label">Total Scope</div><div class="kpi-val ok" id="kpiTot">£26,500</div></div>
+      <div class="kpi"><div class="kpi-label">Upfront</div><div class="kpi-val" id="kpiDep">£10,600</div></div>
+      <div class="kpi"><div class="kpi-label">Revisions</div><div class="kpi-val warn" id="kpiRev">2 max</div></div>
+      <div class="kpi"><div class="kpi-label">Policy</div><div class="kpi-val ok">Paid/Owned</div></div>
+    </div>
+    <div id="gateMsg" class="status-box"></div>
+  </section>
+</div>
+    <div class="grid-2">
+      <section class="card"><h2>3. Worked Solution &amp; Audit Notes</h2><pre id="workedOut"></pre></section>
+      <section class="card">
+        <h2>4. Gold Standard 20-Mark Rubric (4 × 5) <span id="rubricBadge" class="badge">16 / 20</span></h2>
+        <div class="rubric-row"><span>C1: Quantitative Model &amp; Parameters (0–5)</span><select id="rC1" data-crit="c1"></select></div>
+        <div class="rubric-row"><span>C2: Margin, Constraint &amp; Airlock Check (0–5)</span><select id="rC2" data-crit="c2"></select></div>
+        <div class="rubric-row"><span>C3: Dispatch / Deliverable Sizing (0–5)</span><select id="rC3" data-crit="c3"></select></div>
+        <div class="rubric-row"><span>C4: Regional &amp; Commercial Governance (0–5)</span><select id="rC4" data-crit="c4"></select></div>
+        <div id="rubricSummary" class="status-box"></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const g = (id) => document.getElementById(id);
+      const selects = Array.from(document.querySelectorAll("select[data-crit]"));
+      selects.forEach((sel) => {
+        for (let s = 0; s <= 5; s++) {
+          const opt = document.createElement("option");
+          opt.value = String(s); opt.textContent = `${s} / 5`;
+          if (s === 4) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener("change", () => updateRubric());
+      });
+      function updateRubric() {
+        const sc = selects.map((s) => Number(s.value)), tot = sc.reduce((a, b) => a + b, 0);
+        g("rubricBadge").textContent = `${tot} / 20`;
+        g("rubricSummary").textContent = `Rubric: ${tot} / 20 (C1=${sc[0]}, C2=${sc[1]}, C3=${sc[2]}, C4=${sc[3]})`;
+      }
+      function dl(name, body, mime) {
+        const b = new Blob([body], { type: mime }), u = URL.createObjectURL(b), a = document.createElement("a");
+        a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u);
+      }
+      
+      const gbp = (n) => "£" + Math.round(n).toLocaleString("en-GB");
+      const st = () => {
+        const pkg = +g("selPkg").value, rate = +g("rngRate").value, hrs = +g("rngHrs").value, dep = +g("rngDep").value, rev = +g("rngRev").value;
+        const tot = pkg + rate * hrs, up = (tot * dep) / 100;
+        return { pkg, rate, hrs, dep, rev, tot, up };
+      };
+      const render = () => {
+        const d = st();
+        g("lblPkg").textContent = gbp(d.pkg); g("lblRate").textContent = gbp(d.rate) + "/hr"; g("lblHrs").textContent = d.hrs + " h";
+        g("lblDep").textContent = d.dep + "%"; g("lblRev").textContent = String(d.rev);
+        g("kpiTot").textContent = gbp(d.tot); g("kpiDep").textContent = gbp(d.up); g("kpiRev").textContent = d.rev + " max";
+        g("gateMsg").textContent = `Paid or Owned Only: ${gbp(d.up)} upfront (${d.dep}%) of ${gbp(d.tot)} fixed scope; max ${d.rev} revision round(s); zero external URLs.`;
+        g("workedOut").textContent = `Base ${gbp(d.pkg)} + (${d.hrs}h × ${gbp(d.rate)}) = ${gbp(d.tot)} | Upfront ${gbp(d.up)} | Cap ${d.rev} rev`;
+      };
+      ["selPkg","rngRate","rngHrs","rngDep","rngRev"].forEach((id) => { g(id).addEventListener("input", render); g(id).addEventListener("change", render); });
+      g("btnAudit").addEventListener("click", () => { g("selPkg").value="3750"; g("rngRate").value=100; g("rngHrs").value=8; g("rngDep").value=50; g("rngRev").value=1; render(); });
+      g("btnPack").addEventListener("click", () => { g("selPkg").value="24500"; g("rngRate").value=125; g("rngHrs").value=16; g("rngDep").value=40; g("rngRev").value=2; render(); });
+      g("btnJson").addEventListener("click", () => dl("public_sector_commissioning_scope.json", JSON.stringify(st(), null, 2), "application/json"));
+      g("btnCsv").addEventListener("click", () => { const d = st(); dl("public_sector_commissioning_scope.csv", `pkg,rate,hrs,dep_pct,rev_cap,total,upfront
+${d.pkg},${d.rate},${d.hrs},${d.dep},${d.rev},${d.tot},${d.up}`, "text/csv"); });
+      render();
+
+      updateRubric();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GM & Atom Valley Net-Zero Grid Corridor Workbench</title>
+  <style>
+    :root {
+      --bg: #0b0f17; --panel: #131a26; --panel-2: #192232;
+      --text: #e6edf7; --muted: #93a4bc; --accent: #38bdf8;
+      --accent-2: #34d399; --warn: #f59e0b; --danger: #f87171;
+      --border: #263349;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    h1 { font-size: 1.15rem; margin: 0; }
+    h2 { font-size: 1rem; margin: 0 0 10px 0; color: var(--accent); }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.2rem; font-weight: 700; margin-top: 2px; color: var(--accent); }
+    .kpi-val.ok { color: var(--accent-2); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.bad { color: var(--danger); }
+    .ctrl { margin-bottom: 12px; }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 0.86rem; margin-bottom: 4px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select, button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 12px; font-size: 0.85rem; cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0c4a6e; border-color: var(--accent); font-weight: 600; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    canvas { width: 100%; height: 240px; display: block; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; }
+    .status-box { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); font-size: 0.86rem; margin-top: 10px; }
+    .rubric-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.86rem; }
+    .rubric-row:last-child { border-bottom: none; }
+    pre { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 0.8rem; overflow-x: auto; white-space: pre-wrap; color: #cbd5e1; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; background: var(--panel-2); border: 1px solid var(--border); color: var(--accent-2); }
+  </style>
+
+<script id="megemClickjackGuard">
+(function () {
+  try {
+    if (window.top !== window.self) {
+      document.documentElement.style.display = "none";
+      try { window.top.location = window.self.location.href; } catch (e) {}
+    }
+  } catch (e) {
+    document.documentElement.style.display = "none";
+  }
+})();
+</script>
+</head>
+<body>
+  <header>
+    <div><h1>GM & Atom Valley Net-Zero Grid Corridor Workbench</h1><div class="sub">Oldham · Rochdale · Bury grid headroom, BESS peak-shaving & 4 × 5 rubric</div></div>
+    <div class="btn-row"><button id="btnBase">Baseline</button><button id="btnPeak" class="primary">Atom Valley Peak</button><button id="btnJson">JSON</button><button id="btnCsv">CSV</button></div>
+  </header>
+  <main class="container">
+    <div class="grid-2">
+  <section class="card">
+    <h2>1. Corridor Feeder &amp; BESS Parameters</h2>
+    <div class="ctrl"><label><span>Substation Firm MVA (pf = 0.95)</span><strong id="lblCap">60 MVA</strong></label><input id="rngCap" type="range" min="30" max="150" step="5" value="60" /></div>
+    <div class="ctrl"><label><span>Industrial Peak Load</span><strong id="lblInd">28.0 MW</strong></label><input id="rngInd" type="range" min="5" max="90" step="1" value="28" /></div>
+    <div class="ctrl"><label><span>Municipal &amp; EV Peak Load</span><strong id="lblMun">16.0 MW</strong></label><input id="rngMun" type="range" min="4" max="60" step="1" value="16" /></div>
+    <div class="ctrl"><label><span>BESS Discharge Cap</span><strong id="lblBessMw">8.0 MW</strong></label><input id="rngBessMw" type="range" min="0" max="35" step="1" value="8" /></div>
+    <div class="ctrl"><label><span>BESS Window</span><strong id="lblBessHrs">2.0 h</strong></label><input id="rngBessHrs" type="range" min="0.5" max="6.0" step="0.5" value="2.0" /></div>
+    <div id="checkBox" class="status-box"></div>
+  </section>
+  <section class="card">
+    <h2>2. 24-Hour Feeder &amp; BESS Profile</h2>
+    <div class="grid-4">
+      <div class="kpi"><div class="kpi-label">Gross Peak</div><div class="kpi-val" id="kpiGross">44.0 MW</div></div>
+      <div class="kpi"><div class="kpi-label">Net Peak</div><div class="kpi-val ok" id="kpiNet">36.0 MW</div></div>
+      <div class="kpi"><div class="kpi-label">Margin</div><div class="kpi-val ok" id="kpiMargin">+21.0 MW</div></div>
+      <div class="kpi"><div class="kpi-label">BESS Energy</div><div class="kpi-val" id="kpiBessE">16.0 MWh</div></div>
+    </div>
+    <canvas id="c1" width="600" height="240"></canvas>
+  </section>
+</div>
+    <div class="grid-2">
+      <section class="card"><h2>3. Worked Solution &amp; Audit Notes</h2><pre id="workedOut"></pre></section>
+      <section class="card">
+        <h2>4. Gold Standard 20-Mark Rubric (4 × 5) <span id="rubricBadge" class="badge">16 / 20</span></h2>
+        <div class="rubric-row"><span>C1: Quantitative Model &amp; Parameters (0–5)</span><select id="rC1" data-crit="c1"></select></div>
+        <div class="rubric-row"><span>C2: Margin, Constraint &amp; Airlock Check (0–5)</span><select id="rC2" data-crit="c2"></select></div>
+        <div class="rubric-row"><span>C3: Dispatch / Deliverable Sizing (0–5)</span><select id="rC3" data-crit="c3"></select></div>
+        <div class="rubric-row"><span>C4: Regional &amp; Commercial Governance (0–5)</span><select id="rC4" data-crit="c4"></select></div>
+        <div id="rubricSummary" class="status-box"></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const g = (id) => document.getElementById(id);
+      const selects = Array.from(document.querySelectorAll("select[data-crit]"));
+      selects.forEach((sel) => {
+        for (let s = 0; s <= 5; s++) {
+          const opt = document.createElement("option");
+          opt.value = String(s); opt.textContent = `${s} / 5`;
+          if (s === 4) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener("change", () => updateRubric());
+      });
+      function updateRubric() {
+        const sc = selects.map((s) => Number(s.value)), tot = sc.reduce((a, b) => a + b, 0);
+        g("rubricBadge").textContent = `${tot} / 20`;
+        g("rubricSummary").textContent = `Rubric: ${tot} / 20 (C1=${sc[0]}, C2=${sc[1]}, C3=${sc[2]}, C4=${sc[3]})`;
+      }
+      function dl(name, body, mime) {
+        const b = new Blob([body], { type: mime }), u = URL.createObjectURL(b), a = document.createElement("a");
+        a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u);
+      }
+      
+      const ids = ["rngCap","rngInd","rngMun","rngBessMw","rngBessHrs"];
+      const st = () => {
+        const cap = +g("rngCap").value, ind = +g("rngInd").value, mun = +g("rngMun").value;
+        const bMw = +g("rngBessMw").value, bH = +g("rngBessHrs").value, pf = 0.95;
+        const firm = +(cap * pf).toFixed(2), gross = +(ind + mun).toFixed(2), bE = +(bMw * bH).toFixed(2);
+        const shave = +Math.min(bMw, Math.max(0, gross - firm * 0.8)).toFixed(2);
+        const net = +(gross - shave).toFixed(2), margin = +(firm - net).toFixed(2);
+        const rows = Array.from({length: 24}, (_, h) => {
+          const m = Math.exp(-Math.pow((h - 10) / 3.2, 2)), e = Math.exp(-Math.pow((h - 18.5) / 2.6, 2));
+          const gr = +(ind * (0.55 + 0.45 * m) + mun * (0.45 + 0.35 * m + 0.55 * e)).toFixed(2);
+          const sh = (h >= 17 && h <= 21) ? +Math.min(bMw, Math.max(0, gr - firm * 0.78)).toFixed(2) : 0;
+          return { h, gr, nt: +(Math.max(0, gr - sh)).toFixed(2), sh };
+        });
+        return { cap, ind, mun, bMw, bH, pf, firm, gross, bE, shave, net, margin, rows };
+      };
+      const draw = (d) => {
+        const ctx = g("c1").getContext("2d"), w = 600, h = 240, pL = 46, pR = 14, pT = 14, pB = 26;
+        ctx.clearRect(0, 0, w, h);
+        const maxY = Math.max(40, d.firm * 1.25, d.gross * 1.15);
+        const xH = (hr) => pL + (hr / 23) * (w - pL - pR), yM = (mw) => pT + (h - pT - pB) * (1 - mw / maxY);
+        ctx.strokeStyle = "#263349";
+        for (let i = 0; i <= 4; i++) { const v = (maxY * i) / 4, y = yM(v); ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(w - pR, y); ctx.stroke(); ctx.fillStyle = "#93a4bc"; ctx.font = "11px sans-serif"; ctx.fillText(v.toFixed(0) + "MW", 4, y + 4); }
+        ctx.save(); ctx.setLineDash([6,4]); ctx.strokeStyle = "#f59e0b"; ctx.beginPath(); ctx.moveTo(pL, yM(d.firm)); ctx.lineTo(w - pR, yM(d.firm)); ctx.stroke(); ctx.restore();
+        [["gr","#38bdf8"],["nt","#34d399"]].forEach(([k, col]) => {
+          ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+          d.rows.forEach((r, i) => { const x = xH(r.h), y = yM(r[k]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+          ctx.stroke();
+        });
+      };
+      const render = () => {
+        const d = st();
+        g("lblCap").textContent = d.cap + " MVA"; g("lblInd").textContent = d.ind.toFixed(1) + " MW"; g("lblMun").textContent = d.mun.toFixed(1) + " MW";
+        g("lblBessMw").textContent = d.bMw.toFixed(1) + " MW"; g("lblBessHrs").textContent = d.bH.toFixed(1) + " h";
+        g("kpiGross").textContent = d.gross.toFixed(1) + " MW"; g("kpiNet").textContent = d.net.toFixed(1) + " MW";
+        g("kpiMargin").textContent = (d.margin >= 0 ? "+" : "") + d.margin.toFixed(1) + " MW"; g("kpiBessE").textContent = d.bE.toFixed(1) + " MWh";
+        g("checkBox").textContent = d.margin < 0 ? `Overload: ${Math.abs(d.margin).toFixed(1)} MW above firm limit.` : `Margin OK: +${d.margin.toFixed(1)} MW headroom.`;
+        g("workedOut").textContent = `Firm = ${d.cap}×0.95 = ${d.firm} MW | Gross = ${d.gross} MW | BESS = ${d.bE} MWh | Net = ${d.net} MW`;
+        draw(d);
+      };
+      ids.forEach((id) => g(id).addEventListener("input", render));
+      g("btnBase").addEventListener("click", () => { g("rngCap").value=60; g("rngInd").value=28; g("rngMun").value=16; g("rngBessMw").value=8; g("rngBessHrs").value=2; render(); });
+      g("btnPeak").addEventListener("click", () => { g("rngCap").value=75; g("rngInd").value=52; g("rngMun").value=26; g("rngBessMw").value=18; g("rngBessHrs").value=3; render(); });
+      g("btnJson").addEventListener("click", () => dl("gm_net_zero_corridor.json", JSON.stringify(st(), null, 2), "application/json"));
+      g("btnCsv").addEventListener("click", () => dl("gm_net_zero_corridor.csv", ["hour,gross_mw,net_mw,shave_mw"].concat(st().rows.map(r => `${r.h},${r.gr},${r.nt},${r.sh}`)).join("\n"), "text/csv"));
+      render();
+
+      updateRubric();
+    })();
+  </script>
+</body>
+</html>

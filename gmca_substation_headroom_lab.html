@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GMCA Corridor Phasing & Substation Headroom Workbench</title>
+  <style>
+    :root {
+      --bg: #0b1018;
+      --panel: #131b28;
+      --text: #e6edf7;
+      --muted: #9fb0c7;
+      --accent: #22d3ee;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --border: #263449;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    h1 { margin: 0 0 6px; font-size: 1.25rem; }
+    p.sub { margin: 0 0 16px; color: var(--muted); font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    label { display: flex; justify-content: space-between; font-size: 0.88rem; margin: 10px 0 4px; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    canvas { width: 100%; height: 220px; background: #090d14; border: 1px solid var(--border); border-radius: 8px; display: block; }
+    .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .kpi div { background: #0d1420; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+    .kpi span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .kpi strong { font-size: 1rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button { background: #1d2b40; color: var(--text); border: 1px solid #385073; border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 0.85rem; }
+    button:hover { border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.84rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>GMCA Corridor Phasing &amp; Substation Headroom Workbench</h1>
+  <p class="sub">Local air-gapped capacity &amp; phasing model — zero external network calls, 4 &times; 5 (20-mark) assessment rubric, JSON/CSV export.</p>
+
+  <div class="grid">
+    <div class="card">
+      <strong>Corridor Feeder &amp; Headroom Controls</strong>
+      <label>Transformer Rating (MVA): <span id="ratingVal">45.0</span></label>
+      <input id="rating" type="range" min="15" max="120" step="2.5" value="45" />
+
+      <label>Baseline Corridor Load (MVA): <span id="baseLoadVal">24.0</span></label>
+      <input id="baseLoad" type="range" min="5" max="90" step="1" value="24" />
+
+      <label>Phase 1–3 EV &amp; Heat Add-On (MVA): <span id="phaseAddVal">11.0</span></label>
+      <input id="phaseAdd" type="range" min="0" max="50" step="0.5" value="11" />
+
+      <label>N-1 Security Reserve Target (%): <span id="reserveVal">15</span></label>
+      <input id="reserve" type="range" min="5" max="35" step="1" value="15" />
+
+      <div class="kpi">
+        <div><span>Firm Headroom</span><strong id="headroomOut">3.25 MVA</strong></div>
+        <div><span>Utilisation</span><strong id="utilOut">77.8%</strong></div>
+        <div><span>Status</span><strong id="statusOut">PASS</strong></div>
+      </div>
+
+      <div class="btn-row">
+        <button id="exportJsonBtn" type="button">Export JSON</button>
+        <button id="exportCsvBtn" type="button">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Phased Load vs. Firm Headroom Profile</strong>
+      <canvas id="headroomCanvas" width="560" height="220"></canvas>
+      <p class="sub" style="margin-top:8px;margin-bottom:0;">
+        Solid cyan: phased demand trajectory. Dashed amber: firm capacity after N-1 reserve margin.
+      </p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <strong>Gold Standard 4 &times; 5-Mark Rubric (Total: 20 Marks)</strong>
+    <table>
+      <thead>
+        <tr><th>Criterion</th><th>Max</th><th>Evidence Focus</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1. Load &amp; Phasing Modelling</td><td>5</td><td>Accurate baseline + phased corridor demand across stages.</td></tr>
+        <tr><td>2. N-1 Reserve &amp; Headroom Margin</td><td>5</td><td>Correct firm capacity headroom after reserve deduction.</td></tr>
+        <tr><td>3. Phasing &amp; Reinforcement Logic</td><td>5</td><td>Clear threshold identification before thermal/security breach.</td></tr>
+        <tr><td>4. Telemetry Export &amp; Auditability</td><td>5</td><td>Reproducible parameter set and clean JSON/CSV record.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const els = {
+      rating: document.getElementById("rating"),
+      baseLoad: document.getElementById("baseLoad"),
+      phaseAdd: document.getElementById("phaseAdd"),
+      reserve: document.getElementById("reserve"),
+      ratingVal: document.getElementById("ratingVal"),
+      baseLoadVal: document.getElementById("baseLoadVal"),
+      phaseAddVal: document.getElementById("phaseAddVal"),
+      reserveVal: document.getElementById("reserveVal"),
+      headroomOut: document.getElementById("headroomOut"),
+      utilOut: document.getElementById("utilOut"),
+      statusOut: document.getElementById("statusOut"),
+      canvas: document.getElementById("headroomCanvas")
+    };
+    const ctx = els.canvas.getContext("2d");
+
+    function computeState() {
+      const rating = parseFloat(els.rating.value);
+      const baseLoad = parseFloat(els.baseLoad.value);
+      const phaseAdd = parseFloat(els.phaseAdd.value);
+      const reservePct = parseFloat(els.reserve.value);
+
+      const firmLimit = rating * (1 - reservePct / 100);
+      const phases = [0, 0.25, 0.6, 1.0].map((w, idx) => {
+        const load = +(baseLoad + phaseAdd * w).toFixed(2);
+        return { stage: `P${idx}`, load, headroom: +(firmLimit - load).toFixed(2) };
+      });
+      const finalLoad = phases[phases.length - 1].load;
+      const headroom = +(firmLimit - finalLoad).toFixed(2);
+      const utilPct = +((finalLoad / rating) * 100).toFixed(1);
+      const status = headroom >= 0 ? "PASS" : "BREACH";
+
+      return { rating, baseLoad, phaseAdd, reservePct, firmLimit: +firmLimit.toFixed(2), headroom, utilPct, status, phases };
+    }
+
+    function render() {
+      const s = computeState();
+      els.ratingVal.textContent = s.rating.toFixed(1);
+      els.baseLoadVal.textContent = s.baseLoad.toFixed(1);
+      els.phaseAddVal.textContent = s.phaseAdd.toFixed(1);
+      els.reserveVal.textContent = s.reservePct.toFixed(0);
+
+      els.headroomOut.textContent = `${s.headroom.toFixed(2)} MVA`;
+      els.utilOut.textContent = `${s.utilPct.toFixed(1)}%`;
+      els.statusOut.textContent = s.status;
+      els.statusOut.style.color = s.status === "PASS" ? "var(--ok)" : "var(--bad)";
+
+      const w = els.canvas.width;
+      const h = els.canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const maxVal = Math.max(s.rating * 1.15, ...s.phases.map(p => p.load * 1.15), 10);
+      const padL = 44, padR = 16, padT = 16, padB = 28;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.strokeStyle = "#263449";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (plotH * i) / 4;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        const val = (maxVal * (1 - i / 4)).toFixed(0);
+        ctx.fillStyle = "#9fb0c7";
+        ctx.font = "11px monospace";
+        ctx.fillText(val, 6, y + 4);
+      }
+
+      const firmY = padT + plotH * (1 - Math.min(s.firmLimit / maxVal, 1));
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#fbbf24";
+      ctx.beginPath(); ctx.moveTo(padL, firmY); ctx.lineTo(w - padR, firmY); ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      s.phases.forEach((p, i) => {
+        const x = padL + (plotW * i) / (s.phases.length - 1);
+        const y = padT + plotH * (1 - Math.min(p.load / maxVal, 1));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        ctx.fillStyle = "#e6edf7";
+        ctx.fillText(`${p.stage}:${p.load}`, Math.max(padL, x - 18), h - 8);
+      });
+      ctx.stroke();
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    }
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      downloadFile("gmca_substation_headroom.json", JSON.stringify(computeState(), null, 2), "application/json");
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const s = computeState();
+      const rows = ["stage,load_mva,firm_limit_mva,headroom_mva,status"];
+      s.phases.forEach(p => rows.push(`${p.stage},${p.load},${s.firmLimit},${p.headroom},${s.status}`));
+      downloadFile("gmca_substation_headroom.csv", rows.join("\n"), "text/csv");
+    });
+
+    ["rating", "baseLoad", "phaseAdd", "reserve"].forEach(id => els[id].addEventListener("input", render));
+    render();
+  </script>
+
+<script id="megemClickjackGuard">
+(function () {
+  try {
+    if (window.top !== window.self) {
+      document.documentElement.style.display = "none";
+      try { window.top.location = window.self.location.href; } catch (e) {}
+    }
+  } catch (e) {
+    document.documentElement.style.display = "none";
+  }
+})();
+</script>
+</body>
+</html>

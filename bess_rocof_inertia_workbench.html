@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grid Inertia, RoCoF & BESS FFR Workbench</title>
+  <style>
+    :root {
+      --bg: #0b1018; --panel: #131b28; --text: #e6edf7; --muted: #9fb0c7;
+      --accent: #38bdf8; --ok: #34d399; --bad: #f87171; --border: #263449;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    h1 { margin: 0 0 6px; font-size: 1.25rem; }
+    p.sub { margin: 0 0 16px; color: var(--muted); font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    label { display: flex; justify-content: space-between; font-size: 0.88rem; margin: 10px 0 4px; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    canvas { width: 100%; height: 220px; background: #090d14; border: 1px solid var(--border); border-radius: 8px; display: block; }
+    .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .kpi div { background: #0d1420; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+    .kpi span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .kpi strong { font-size: 1rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button { background: #1d2b40; color: var(--text); border: 1px solid #385073; border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 0.85rem; }
+    button:hover { border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.84rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Grid Inertia, RoCoF &amp; BESS Fast Frequency Response Workbench</h1>
+  <p class="sub">Air-gapped swing-equation &amp; BESS containment lab — 4 &times; 5 (20-mark) rubric, JSON/CSV export, zero external assets.</p>
+
+  <div class="grid">
+    <div class="card">
+      <strong>System Inertia &amp; Disturbance Controls</strong>
+      <label>System Inertia Constant H (s): <span id="hVal">4.0</span></label>
+      <input id="hConst" type="range" min="1.5" max="10" step="0.5" value="4" />
+
+      <label>Power Imbalance / Trip &Delta;P (pu): <span id="dpVal">0.12</span></label>
+      <input id="dpStep" type="range" min="0.02" max="0.40" step="0.01" value="0.12" />
+
+      <label>BESS FFR Injection (pu): <span id="bessVal">0.05</span></label>
+      <input id="bessFfr" type="range" min="0" max="0.25" step="0.01" value="0.05" />
+
+      <label>Nominal Frequency f0 (Hz): <span id="f0Val">50.0</span></label>
+      <input id="f0Nom" type="range" min="50" max="60" step="10" value="50" />
+
+      <div class="kpi">
+        <div><span>Initial RoCoF</span><strong id="rocofOut">-1.50 Hz/s</strong></div>
+        <div><span>Nadir Freq</span><strong id="nadirOut">49.55 Hz</strong></div>
+        <div><span>RoCoF (&le;1.0)</span><strong id="statusOut">BREACH</strong></div>
+      </div>
+
+      <div class="btn-row">
+        <button id="jsonBtn" type="button">Export JSON</button>
+        <button id="csvBtn" type="button">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Post-Trip Frequency &amp; BESS Containment Trace</strong>
+      <canvas id="freqCanvas" width="560" height="220"></canvas>
+      <p class="sub" style="margin-top:8px;margin-bottom:0;">
+        Cyan: frequency response over 5 s window. Dashed amber: nominal grid frequency reference.
+      </p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <strong>Gold Standard 4 &times; 5-Mark Rubric (Total: 20 Marks)</strong>
+    <table>
+      <thead><tr><th>Criterion</th><th>Max</th><th>Evidence Focus</th></tr></thead>
+      <tbody>
+        <tr><td>1. Swing Equation &amp; RoCoF</td><td>5</td><td>Accurate initial rate of change from inertia H and net imbalance.</td></tr>
+        <tr><td>2. BESS FFR Dynamics</td><td>5</td><td>Correct arrest/recovery effect of fast frequency power injection.</td></tr>
+        <tr><td>3. Frequency Nadir Limits</td><td>5</td><td>Identification of minimum frequency excursion and operating margin.</td></tr>
+        <tr><td>4. Telemetry &amp; Audit Export</td><td>5</td><td>Clean JSON/CSV export matching simulated parameters.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const els = {
+      hConst: document.getElementById("hConst"),
+      dpStep: document.getElementById("dpStep"),
+      bessFfr: document.getElementById("bessFfr"),
+      f0Nom: document.getElementById("f0Nom"),
+      hVal: document.getElementById("hVal"),
+      dpVal: document.getElementById("dpVal"),
+      bessVal: document.getElementById("bessVal"),
+      f0Val: document.getElementById("f0Val"),
+      rocofOut: document.getElementById("rocofOut"),
+      nadirOut: document.getElementById("nadirOut"),
+      statusOut: document.getElementById("statusOut"),
+      canvas: document.getElementById("freqCanvas")
+    };
+    const ctx = els.canvas.getContext("2d");
+
+    function simulate() {
+      const H = parseFloat(els.hConst.value);
+      const dP = parseFloat(els.dpStep.value);
+      const bess = parseFloat(els.bessFfr.value);
+      const f0 = parseFloat(els.f0Nom.value);
+
+      const dt = 0.05;
+      const steps = 100; // 5.0 s
+      let freq = f0;
+      let dfdt = 0;
+      let minFreq = f0;
+      const series = [];
+
+      for (let i = 0; i <= steps; i++) {
+        const t = +(i * dt).toFixed(2);
+        const ffrActive = t >= 0.15 ? bess * Math.min(1, (t - 0.15) / 0.25) : 0;
+        const netDeficit = Math.max(0, dP - ffrActive);
+        const damping = 0.04 * (f0 - freq);
+        dfdt = ((-netDeficit - damping) / (2 * H)) * f0;
+        if (freq < minFreq) minFreq = freq;
+        series.push({ t, freq: +freq.toFixed(4), rocof: +dfdt.toFixed(4) });
+        freq = freq + dfdt * dt;
+      }
+
+      const initialRocof = +(((-dP) / (2 * H)) * f0).toFixed(3);
+      const passFlag = Math.abs(initialRocof) <= 1.0 && minFreq >= f0 - 0.8;
+      return { H, dP, bess, f0, initialRocof, nadirFreq: +minFreq.toFixed(3), status: passFlag ? "PASS" : "BREACH", series };
+    }
+
+    function draw() {
+      const sim = simulate();
+      els.hVal.textContent = sim.H.toFixed(1);
+      els.dpVal.textContent = sim.dP.toFixed(2);
+      els.bessVal.textContent = sim.bess.toFixed(2);
+      els.f0Val.textContent = sim.f0.toFixed(1);
+
+      els.rocofOut.textContent = `${sim.initialRocof.toFixed(2)} Hz/s`;
+      els.nadirOut.textContent = `${sim.nadirFreq.toFixed(2)} Hz`;
+      els.statusOut.textContent = sim.status;
+      els.statusOut.style.color = sim.status === "PASS" ? "var(--ok)" : "var(--bad)";
+
+      const w = els.canvas.width, h = els.canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const padL = 48, padR = 16, padT = 16, padB = 26;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const maxF = sim.f0 + 0.2;
+      const minF = Math.min(sim.nadirFreq - 0.1, sim.f0 - 1.2);
+
+      ctx.strokeStyle = "#263449";
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + (plotH * i) / 4;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        const fLabel = (maxF - ((maxF - minF) * i) / 4).toFixed(2);
+        ctx.fillStyle = "#9fb0c7";
+        ctx.font = "11px monospace";
+        ctx.fillText(fLabel, 4, y + 4);
+      }
+
+      const nomY = padT + plotH * ((maxF - sim.f0) / (maxF - minF));
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#fbbf24";
+      ctx.beginPath(); ctx.moveTo(padL, nomY); ctx.lineTo(w - padR, nomY); ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      sim.series.forEach((pt, idx) => {
+        const x = padL + (plotW * idx) / (sim.series.length - 1);
+        const y = padT + plotH * ((maxF - pt.freq) / (maxF - minF));
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#9fb0c7";
+      ctx.font = "11px monospace";
+      ctx.fillText("0s", padL, h - 8);
+      ctx.fillText("2.5s", padL + plotW * 0.5 - 12, h - 8);
+      ctx.fillText("5.0s", w - padR - 26, h - 8);
+    }
+
+    function saveFile(name, text, type) {
+      const blob = new Blob([text], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    }
+
+    document.getElementById("jsonBtn").addEventListener("click", () => {
+      saveFile("bess_rocof_inertia_trace.json", JSON.stringify(simulate(), null, 2), "application/json");
+    });
+    document.getElementById("csvBtn").addEventListener("click", () => {
+      const sim = simulate();
+      const lines = ["time_s,freq_hz,rocof_hz_s,status"];
+      sim.series.forEach(pt => lines.push(`${pt.t},${pt.freq},${pt.rocof},${sim.status}`));
+      saveFile("bess_rocof_inertia_trace.csv", lines.join("\n"), "text/csv");
+    });
+
+    ["hConst", "dpStep", "bessFfr", "f0Nom"].forEach(id => els[id].addEventListener("input", draw));
+    draw();
+  </script>
+
+<script id="megemClickjackGuard">
+(function () {
+  try {
+    if (window.top !== window.self) {
+      document.documentElement.style.display = "none";
+      try { window.top.location = window.self.location.href; } catch (e) {}
+    }
+  } catch (e) {
+    document.documentElement.style.display = "none";
+  }
+})();
+</script>
+</body>
+</html>

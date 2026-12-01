@@ -16,6 +16,19 @@
         button { background: #00ffcc; color: #0b0f19; border: none; padding: 10px 20px; font-weight: bold; cursor: pointer; border-radius: 4px; text-transform: uppercase; width: 100%; margin-top: 10px; }
         button:hover { background: #00cca3; }
     </style>
+
+<script id="megemClickjackGuard">
+(function () {
+  try {
+    if (window.top !== window.self) {
+      document.documentElement.style.display = "none";
+      try { window.top.location = window.self.location.href; } catch (e) {}
+    }
+  } catch (e) {
+    document.documentElement.style.display = "none";
+  }
+})();
+</script>
 </head>
 <body>
 
@@ -143,6 +156,43 @@ function loop() {
 }
 
 loop();
+</script>
+
+<script>
+(function () {
+  if (document.getElementById("megemStagingExportBar")) return;
+  const bar = document.createElement("div");
+  bar.id = "megemStagingExportBar";
+  bar.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:9999;display:flex;gap:8px;background:#131a26;padding:8px 10px;border:1px solid #263349;border-radius:8px;font-family:system-ui,sans-serif;";
+  const mkBtn = (label, fn) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.style.cssText = "background:#192232;color:#e6edf7;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer;";
+    b.addEventListener("click", fn);
+    return b;
+  };
+  const payload = () => ({
+    module: "dhr_chassis_sim.html",
+    exported_at: new Date().toISOString(),
+    metrics: Array.from(document.querySelectorAll("[id]")).slice(0, 25).reduce((acc, el) => {
+      const t = (el.textContent || "").trim();
+      if (t && t.length < 80) acc[el.id] = t;
+      return acc;
+    }, {})
+  });
+  const dl = (name, data, mime) => {
+    const blob = new Blob([data], { type: mime }), url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
+  };
+  bar.appendChild(mkBtn("Export JSON", () => dl("dhr_chassis_telemetry.json", JSON.stringify(payload(), null, 2), "application/json")));
+  bar.appendChild(mkBtn("Export CSV", () => {
+    const m = payload().metrics;
+    const csv = "key,value\n" + Object.entries(m).map(([k, v]) => `"${k}","${String(v).replace(/"/g, '""')}"`).join("\n");
+    dl("dhr_chassis_telemetry.csv", csv, "text/csv");
+  }));
+  document.body.appendChild(bar);
+})();
 </script>
 </body>
 </html>
